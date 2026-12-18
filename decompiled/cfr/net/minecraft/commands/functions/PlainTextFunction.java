@@ -1,0 +1,26 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.commands.functions;
+
+import com.mojang.brigadier.CommandDispatcher;
+import java.util.List;
+import net.minecraft.commands.FunctionInstantiationException;
+import net.minecraft.commands.execution.UnboundEntryAction;
+import net.minecraft.commands.functions.CommandFunction;
+import net.minecraft.commands.functions.InstantiatedFunction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+
+public record PlainTextFunction<T>(Identifier id, List<UnboundEntryAction<T>> entries) implements CommandFunction<T>,
+InstantiatedFunction<T>
+{
+    private static transient /* synthetic */ String gxHNPvwaha = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    @Override
+    public InstantiatedFunction<T> instantiate(@Nullable CompoundTag arguments, CommandDispatcher<T> dispatcher) throws FunctionInstantiationException {
+        return this;
+    }
+}
+

@@ -1,0 +1,79 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.network.chat.contents.data;
+
+import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.stream.Stream;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.arguments.coordinates.Coordinates;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.contents.data.DataSource;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jspecify.annotations.Nullable;
+
+public record BlockDataSource(String posPattern, @Nullable Coordinates compiledPos) implements DataSource
+{
+    public static final MapCodec<BlockDataSource> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("block")).forGetter(BlockDataSource::posPattern)).apply((Applicative<BlockDataSource, ?>)instance, BlockDataSource::new));
+    private static transient /* synthetic */ String NYSHrHslmq = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public BlockDataSource(String posPattern) {
+        this(posPattern, BlockDataSource.compilePos(posPattern));
+    }
+
+    private static @Nullable Coordinates compilePos(String posPattern) {
+        try {
+            return BlockPosArgument.blockPos().parse(new StringReader(posPattern));
+        }
+        catch (CommandSyntaxException var2) {
+            return null;
+        }
+    }
+
+    @Override
+    public Stream<CompoundTag> getData(CommandSourceStack source) {
+        BlockEntity blockEntity;
+        BlockPos blockPos;
+        ServerLevel level;
+        if (this.compiledPos != null && (level = source.getLevel()).isLoaded(blockPos = this.compiledPos.getBlockPos(source)) && (blockEntity = level.getBlockEntity(blockPos)) != null) {
+            return Stream.of(blockEntity.saveWithFullMetadata(source.registryAccess()));
+        }
+        return Stream.empty();
+    }
+
+    public MapCodec<BlockDataSource> codec() {
+        return MAP_CODEC;
+    }
+
+    @Override
+    public String toString() {
+        return "block=" + this.posPattern;
+    }
+
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) return true;
+        if (!(other instanceof BlockDataSource)) return false;
+        BlockDataSource blockDataSource = (BlockDataSource)other;
+        if (!this.posPattern.equals(blockDataSource.posPattern)) return false;
+        return true;
+    }
+
+    @Override
+    public int hashCode() {
+        return this.posPattern.hashCode();
+    }
+}
+

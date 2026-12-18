@@ -1,0 +1,24 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.world.effect;
+
+import net.minecraft.ChatFormatting;
+
+public enum MobEffectCategory
+{
+    BENEFICIAL(ChatFormatting.BLUE), 
+    HARMFUL(ChatFormatting.RED), 
+    NEUTRAL(ChatFormatting.BLUE);
+    
+    private final ChatFormatting tooltipFormatting;
+    
+    private MobEffectCategory(final ChatFormatting tooltipFormatting) {
+        this.tooltipFormatting = tooltipFormatting;
+    }
+    
+    public ChatFormatting getTooltipFormatting() {
+        return this.tooltipFormatting;
+    }
+}

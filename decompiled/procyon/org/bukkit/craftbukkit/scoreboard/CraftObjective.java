@@ -1,0 +1,215 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package org.bukkit.craftbukkit.scoreboard;
+
+import java.util.Objects;
+import io.papermc.paper.util.PaperScoreboardFormat;
+import io.papermc.paper.scoreboard.numbers.NumberFormat;
+import net.minecraft.world.scores.ScoreHolder;
+import org.bukkit.craftbukkit.entity.CraftEntity;
+import org.bukkit.entity.Entity;
+import org.bukkit.scoreboard.Score;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.scoreboard.RenderType;
+import net.minecraft.world.scores.Scoreboard;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Criteria;
+import com.google.common.base.Preconditions;
+import org.bukkit.craftbukkit.util.CraftChatMessage;
+import io.papermc.paper.adventure.PaperAdventure;
+import net.kyori.adventure.text.Component;
+import org.bukkit.scoreboard.Objective;
+
+final class CraftObjective extends CraftScoreboardComponent implements Objective
+{
+    private final net.minecraft.world.scores.Objective objective;
+    private final CraftCriteria criteria;
+    
+    CraftObjective(final CraftScoreboard scoreboard, final net.minecraft.world.scores.Objective objective) {
+        super(scoreboard);
+        this.objective = objective;
+        this.criteria = CraftCriteria.getFromNMS(objective);
+    }
+    
+    net.minecraft.world.scores.Objective getHandle() {
+        return this.objective;
+    }
+    
+    @Override
+    public String getName() {
+        this.checkState();
+        return this.objective.getName();
+    }
+    
+    @Override
+    public Component displayName() throws IllegalStateException {
+        this.checkState();
+        return PaperAdventure.asAdventure(this.objective.getDisplayName());
+    }
+    
+    @Override
+    public void displayName(Component displayName) throws IllegalStateException, IllegalArgumentException {
+        this.checkState();
+        if (displayName == null) {
+            displayName = Component.empty();
+        }
+        this.objective.setDisplayName(PaperAdventure.asVanilla(displayName));
+    }
+    
+    @Override
+    public String getDisplayName() {
+        this.checkState();
+        return CraftChatMessage.fromComponent(this.objective.getDisplayName());
+    }
+    
+    @Override
+    public void setDisplayName(final String displayName) {
+        Preconditions.checkArgument(displayName != null, (Object)"Display name cannot be null");
+        this.checkState();
+        this.objective.setDisplayName(CraftChatMessage.fromString(displayName)[0]);
+    }
+    
+    @Override
+    public String getCriteria() {
+        this.checkState();
+        return this.criteria.name;
+    }
+    
+    @Override
+    public Criteria getTrackedCriteria() {
+        this.checkState();
+        return this.criteria;
+    }
+    
+    @Override
+    public boolean isModifiable() {
+        this.checkState();
+        return !this.criteria.criteria.isReadOnly();
+    }
+    
+    @Override
+    public void setDisplaySlot(final DisplaySlot slot) {
+        this.checkState();
+        final Scoreboard board = this.getScoreboard().getHandle();
+        for (final net.minecraft.world.scores.DisplaySlot displaySlot : net.minecraft.world.scores.DisplaySlot.values()) {
+            if (board.getDisplayObjective(displaySlot) == this.objective) {
+                board.setDisplayObjective(displaySlot, null);
+            }
+        }
+        if (slot != null) {
+            final net.minecraft.world.scores.DisplaySlot displaySlot2 = CraftScoreboardTranslations.fromBukkitSlot(slot);
+            board.setDisplayObjective(displaySlot2, this.getHandle());
+        }
+    }
+    
+    @Override
+    public DisplaySlot getDisplaySlot() {
+        this.checkState();
+        final Scoreboard board = this.getScoreboard().getHandle();
+        final net.minecraft.world.scores.Objective objective = this.objective;
+        for (final net.minecraft.world.scores.DisplaySlot i : net.minecraft.world.scores.DisplaySlot.values()) {
+            if (board.getDisplayObjective(i) == objective) {
+                return CraftScoreboardTranslations.toBukkitSlot(i);
+            }
+        }
+        return null;
+    }
+    
+    @Override
+    public void setRenderType(final RenderType renderType) {
+        Preconditions.checkArgument(renderType != null, (Object)"RenderType cannot be null");
+        this.checkState();
+        this.objective.setRenderType(CraftScoreboardTranslations.fromBukkitRender(renderType));
+    }
+    
+    @Override
+    public RenderType getRenderType() {
+        this.checkState();
+        return CraftScoreboardTranslations.toBukkitRender(this.objective.getRenderType());
+    }
+    
+    @Override
+    public Score getScore(final OfflinePlayer player) {
+        this.checkState();
+        return new CraftScore(this, CraftScoreboard.getScoreHolder(player));
+    }
+    
+    @Override
+    public Score getScore(final String entry) {
+        Preconditions.checkArgument(entry != null, (Object)"Entry cannot be null");
+        Preconditions.checkArgument(entry.length() <= 32767, "Score '" + entry + "' is longer than the limit of 32767 characters");
+        this.checkState();
+        return new CraftScore(this, CraftScoreboard.getScoreHolder(entry));
+    }
+    
+    @Override
+    public Score getScoreFor(final Entity entity) throws IllegalArgumentException, IllegalStateException {
+        Preconditions.checkArgument(entity != null, (Object)"Entity cannot be null");
+        this.checkState();
+        return new CraftScore(this, ((CraftEntity)entity).getHandle());
+    }
+    
+    @Override
+    public NumberFormat numberFormat() {
+        this.checkState();
+        final net.minecraft.network.chat.numbers.NumberFormat vanilla = this.objective.numberFormat();
+        if (vanilla == null) {
+            return null;
+        }
+        return PaperScoreboardFormat.asPaper(vanilla);
+    }
+    
+    @Override
+    public void numberFormat(final NumberFormat format) {
+        this.checkState();
+        if (format == null) {
+            this.objective.setNumberFormat(null);
+            return;
+        }
+        this.objective.setNumberFormat(PaperScoreboardFormat.asVanilla(format));
+    }
+    
+    @Override
+    public void unregister() {
+        this.checkState();
+        this.getScoreboard().getHandle().removeObjective(this.objective);
+    }
+    
+    @Override
+    public boolean willAutoUpdateDisplay() {
+        this.checkState();
+        return this.objective.displayAutoUpdate();
+    }
+    
+    @Override
+    public void setAutoUpdateDisplay(final boolean autoUpdateDisplay) {
+        this.checkState();
+        this.objective.setDisplayAutoUpdate(autoUpdateDisplay);
+    }
+    
+    @Override
+    void checkState() {
+        Preconditions.checkState(this.getScoreboard().getHandle().getObjective(this.objective.getName()) != null, (Object)"Unregistered scoreboard component");
+    }
+    
+    @Override
+    public int hashCode() {
+        int hash = 7;
+        hash = 31 * hash + ((this.objective != null) ? this.objective.hashCode() : 0);
+        return hash;
+    }
+    
+    @Override
+    public boolean equals(final Object obj) {
+        if (obj == null) {
+            return false;
+        }
+        if (this.getClass() != obj.getClass()) {
+            return false;
+        }
+        final CraftObjective other = (CraftObjective)obj;
+        return Objects.equals(this.objective, other.objective);
+    }
+}

@@ -1,0 +1,22 @@
+package io.papermc.paper.plugin.provider.configuration.type;
+
+import java.util.Objects;
+import org.checkerframework.checker.nullness.qual.NonNull;
+import org.checkerframework.framework.qual.DefaultQualifier;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+
+@DefaultQualifier(NonNull.class)
+@ConfigSerializable
+public record DependencyConfiguration(DependencyConfiguration.LoadOrder load, Boolean required, Boolean joinClasspath) {
+   public DependencyConfiguration {
+      required = Objects.requireNonNullElse(required, true);
+      joinClasspath = Objects.requireNonNullElse(joinClasspath, true);
+   }
+
+   @ConfigSerializable
+   public enum LoadOrder {
+      BEFORE,
+      AFTER,
+      OMIT;
+   }
+}

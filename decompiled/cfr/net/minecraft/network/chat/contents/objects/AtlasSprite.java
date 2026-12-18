@@ -1,0 +1,39 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.network.chat.contents.objects;
+
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.contents.objects.ObjectInfo;
+import net.minecraft.resources.Identifier;
+
+public record AtlasSprite(Identifier atlas, Identifier sprite) implements ObjectInfo
+{
+    public static final Identifier DEFAULT_ATLAS = AtlasIds.BLOCKS;
+    public static final MapCodec<AtlasSprite> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(Identifier.CODEC.optionalFieldOf("atlas", DEFAULT_ATLAS).forGetter(AtlasSprite::atlas), ((MapCodec)Identifier.CODEC.fieldOf("sprite")).forGetter(AtlasSprite::sprite)).apply((Applicative<AtlasSprite, ?>)instance, AtlasSprite::new));
+    private static transient /* synthetic */ String wQZNuBRcXw = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public MapCodec<AtlasSprite> codec() {
+        return MAP_CODEC;
+    }
+
+    @Override
+    public FontDescription fontDescription() {
+        return new FontDescription.AtlasSprite(this.atlas, this.sprite);
+    }
+
+    private static String toShortName(Identifier id) {
+        return id.getNamespace().equals("minecraft") ? id.getPath() : id.toString();
+    }
+
+    @Override
+    public String description() {
+        String string = AtlasSprite.toShortName(this.sprite);
+        return this.atlas.equals(DEFAULT_ATLAS) ? "[" + string + "]" : "[" + string + "@" + AtlasSprite.toShortName(this.atlas) + "]";
+    }
+}
+

@@ -1,0 +1,33 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.level;
+
+import com.google.common.collect.ImmutableList;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
+
+public class DataPackConfig {
+    public static final DataPackConfig DEFAULT = new DataPackConfig(ImmutableList.of("vanilla"), ImmutableList.of());
+    public static final Codec<DataPackConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.STRING.listOf().fieldOf("Enabled")).forGetter(getter -> getter.enabled), ((MapCodec)Codec.STRING.listOf().fieldOf("Disabled")).forGetter(getter -> getter.disabled)).apply((Applicative<DataPackConfig, ?>)instance, DataPackConfig::new));
+    private final List<String> enabled;
+    private final List<String> disabled;
+    private static transient /* synthetic */ String BuWDhgANYZ = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public DataPackConfig(List<String> enabled, List<String> disabled) {
+        this.enabled = ImmutableList.copyOf(enabled);
+        this.disabled = ImmutableList.copyOf(disabled);
+    }
+
+    public List<String> getEnabled() {
+        return this.enabled;
+    }
+
+    public List<String> getDisabled() {
+        return this.disabled;
+    }
+}
+

@@ -1,0 +1,230 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.world.entity.monster.illager;
+
+import java.util.EnumSet;
+import com.google.common.base.Predicates;
+import java.util.List;
+import java.util.Collection;
+import net.minecraft.world.entity.ai.goal.BreakDoorGoal;
+import net.minecraft.world.item.enchantment.providers.EnchantmentProvider;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.raid.Raid;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.providers.VanillaEnchantmentProviders;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.util.GoalUtils;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.raid.Raider;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
+import net.minecraft.world.entity.monster.creaking.Creaking;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.Difficulty;
+import java.util.function.Predicate;
+
+public class Vindicator extends AbstractIllager
+{
+    private static final String TAG_JOHNNY = "Johnny";
+    public static final Predicate<Difficulty> DOOR_BREAKING_PREDICATE;
+    private static final boolean DEFAULT_JOHNNY = false;
+    public boolean isJohnny;
+    
+    public Vindicator(final EntityType<? extends Vindicator> type, final Level level) {
+        super(type, level);
+        this.isJohnny = false;
+    }
+    
+    @Override
+    protected void registerGoals() {
+        super.registerGoals();
+        super.goalSelector.addGoal(0, new FloatGoal(this));
+        super.goalSelector.addGoal(1, new AvoidEntityGoal<Object>(this, Creaking.class, 8.0f, 1.0, 1.2));
+        super.goalSelector.addGoal(2, new VindicatorBreakDoorGoal(this));
+        super.goalSelector.addGoal(3, new RaiderOpenDoorGoal(this));
+        super.goalSelector.addGoal(4, new HoldGroundAttackGoal(this, 10.0f));
+        super.goalSelector.addGoal(5, new MeleeAttackGoal(this, 1.0, false));
+        super.targetSelector.addGoal(1, new HurtByTargetGoal(this, (Class<?>[])new Class[] { Raider.class }).setAlertOthers((Class<?>[])new Class[0]));
+        super.targetSelector.addGoal(2, new NearestAttackableTargetGoal<Object>(this, Player.class, true));
+        super.targetSelector.addGoal(3, new NearestAttackableTargetGoal<Object>(this, AbstractVillager.class, true));
+        super.targetSelector.addGoal(3, new NearestAttackableTargetGoal<Object>(this, IronGolem.class, true));
+        super.targetSelector.addGoal(4, new VindicatorJohnnyAttackGoal(this));
+        super.goalSelector.addGoal(8, new RandomStrollGoal(this, 0.6));
+        super.goalSelector.addGoal(9, new LookAtPlayerGoal(this, Player.class, 3.0f, 1.0f));
+        super.goalSelector.addGoal(10, new LookAtPlayerGoal(this, Mob.class, 8.0f));
+    }
+    
+    @Override
+    protected void customServerAiStep(final ServerLevel level) {
+        if (!this.isNoAi() && GoalUtils.hasGroundPathNavigation(this)) {
+            final boolean isRaided = level.isRaided(this.blockPosition());
+            this.getNavigation().setCanOpenDoors(isRaided);
+        }
+        super.customServerAiStep(level);
+    }
+    
+    public static AttributeSupplier.Builder createAttributes() {
+        return Monster.createMonsterAttributes().add(Attributes.MOVEMENT_SPEED, 0.3499999940395355).add(Attributes.FOLLOW_RANGE, 12.0).add(Attributes.MAX_HEALTH, 24.0).add(Attributes.ATTACK_DAMAGE, 5.0);
+    }
+    
+    @Override
+    protected void addAdditionalSaveData(final ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        if (this.isJohnny) {
+            output.putBoolean("Johnny", true);
+        }
+    }
+    
+    @Override
+    public IllagerArmPose getArmPose() {
+        if (this.isAggressive()) {
+            return IllagerArmPose.ATTACKING;
+        }
+        return this.isCelebrating() ? IllagerArmPose.CELEBRATING : IllagerArmPose.CROSSED;
+    }
+    
+    @Override
+    protected void readAdditionalSaveData(final ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.isJohnny = input.getBooleanOr("Johnny", false);
+    }
+    
+    @Override
+    public SoundEvent getCelebrateSound() {
+        return SoundEvents.VINDICATOR_CELEBRATE;
+    }
+    
+    @Override
+    public SpawnGroupData finalizeSpawn(final ServerLevelAccessor level, final DifficultyInstance difficulty, final EntitySpawnReason spawnReason, final SpawnGroupData spawnGroupData) {
+        final SpawnGroupData spawnGroupData2 = super.finalizeSpawn(level, difficulty, spawnReason, spawnGroupData);
+        this.getNavigation().setCanOpenDoors(true);
+        final RandomSource random = level.getRandom();
+        if (!super.disableDefaultEquipmentPopulation) {
+            this.populateDefaultEquipmentSlots(random, difficulty);
+            this.populateDefaultEquipmentEnchantments(level, random, difficulty);
+        }
+        return spawnGroupData2;
+    }
+    
+    @Override
+    protected void populateDefaultEquipmentSlots(final RandomSource random, final DifficultyInstance difficulty) {
+        if (this.getCurrentRaid() == null) {
+            this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+        }
+    }
+    
+    @Override
+    public void setCustomName(final Component name) {
+        super.setCustomName(name);
+        if (!this.isJohnny && name != null && name.getString().equals("Johnny")) {
+            this.isJohnny = true;
+        }
+    }
+    
+    @Override
+    public SoundEvent getAmbientSound() {
+        return SoundEvents.VINDICATOR_AMBIENT;
+    }
+    
+    @Override
+    public SoundEvent getDeathSound() {
+        return SoundEvents.VINDICATOR_DEATH;
+    }
+    
+    @Override
+    public SoundEvent getHurtSound(final DamageSource damageSource) {
+        return SoundEvents.VINDICATOR_HURT;
+    }
+    
+    @Override
+    public void applyRaidBuffs(final ServerLevel level, final int wave, final boolean flag) {
+        final ItemStack itemStack = new ItemStack(Items.IRON_AXE);
+        final Raid currentRaid = this.getCurrentRaid();
+        final boolean flag2 = super.random.nextFloat() <= currentRaid.getEnchantOdds();
+        if (flag2) {
+            final ResourceKey<EnchantmentProvider> resourceKey = (wave > currentRaid.getNumGroups(Difficulty.NORMAL)) ? VanillaEnchantmentProviders.RAID_VINDICATOR_POST_WAVE_5 : VanillaEnchantmentProviders.RAID_VINDICATOR;
+            EnchantmentHelper.enchantItemFromProvider(itemStack, level.registryAccess(), resourceKey, level.getCurrentDifficultyAt(this.blockPosition()), super.random);
+        }
+        this.setItemSlot(EquipmentSlot.MAINHAND, itemStack);
+    }
+    
+    static {
+        DOOR_BREAKING_PREDICATE = (difficulty -> difficulty == Difficulty.NORMAL || difficulty == Difficulty.HARD);
+    }
+    
+    static class VindicatorBreakDoorGoal extends BreakDoorGoal
+    {
+        public VindicatorBreakDoorGoal(final Mob mob) {
+            super(mob, 6, (Predicate<Difficulty>)Predicates.in((Collection<?>)mob.level().paperConfig().entities.behavior.doorBreakingDifficulty.getOrDefault(mob.getType(), mob.level().paperConfig().entities.behavior.doorBreakingDifficulty.get(EntityType.VINDICATOR))));
+            this.setFlags(EnumSet.of(Flag.MOVE));
+        }
+        
+        @Override
+        public boolean canContinueToUse() {
+            final Vindicator vindicator = (Vindicator)super.mob;
+            return vindicator.hasActiveRaid() && super.canContinueToUse();
+        }
+        
+        @Override
+        public boolean canUse() {
+            final Vindicator vindicator = (Vindicator)super.mob;
+            return vindicator.hasActiveRaid() && vindicator.random.nextInt(Goal.reducedTickDelay(10)) == 0 && super.canUse();
+        }
+        
+        @Override
+        public void start() {
+            super.start();
+            super.mob.setNoActionTime(0);
+        }
+    }
+    
+    static class VindicatorJohnnyAttackGoal extends NearestAttackableTargetGoal<LivingEntity>
+    {
+        public VindicatorJohnnyAttackGoal(final Vindicator vindicator) {
+            super(vindicator, LivingEntity.class, 0, true, true, (entity, level) -> entity.attackable());
+        }
+        
+        @Override
+        public boolean canUse() {
+            return ((Vindicator)super.mob).isJohnny && super.canUse();
+        }
+        
+        @Override
+        public void start() {
+            super.start();
+            super.mob.setNoActionTime(0);
+        }
+    }
+}

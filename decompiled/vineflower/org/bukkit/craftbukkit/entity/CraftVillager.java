@@ -1,0 +1,245 @@
+package org.bukkit.craftbukkit.entity;
+
+import com.destroystokyo.paper.entity.villager.Reputation;
+import com.destroystokyo.paper.entity.villager.ReputationType;
+import com.google.common.base.Preconditions;
+import io.papermc.paper.util.OldEnumHolderable;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.Map.Entry;
+import java.util.stream.Collectors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.gossip.GossipContainer;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.villager.VillagerTrades;
+import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import org.bukkit.Location;
+import org.bukkit.craftbukkit.CraftRegistry;
+import org.bukkit.craftbukkit.CraftServer;
+import org.bukkit.craftbukkit.util.CraftLocation;
+import org.bukkit.entity.Villager;
+import org.bukkit.entity.ZombieVillager;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
+
+public class CraftVillager extends CraftAbstractVillager implements Villager {
+   public CraftVillager(CraftServer server, net.minecraft.world.entity.npc.villager.Villager entity) {
+      super(server, entity);
+   }
+
+   public net.minecraft.world.entity.npc.villager.Villager getHandle() {
+      return (net.minecraft.world.entity.npc.villager.Villager)super.entity;
+   }
+
+   @Override
+   public void remove() {
+      this.getHandle().releaseAllPois();
+      super.remove();
+   }
+
+   @Override
+   public Villager.Profession getProfession() {
+      return CraftVillager.CraftProfession.minecraftHolderToBukkit(this.getHandle().getVillagerData().profession());
+   }
+
+   @Override
+   public void setProfession(Villager.Profession profession) {
+      Preconditions.checkArgument(profession != null, "Profession cannot be null");
+      this.getHandle().setVillagerData(this.getHandle().getVillagerData().withProfession(CraftVillager.CraftProfession.bukkitToMinecraftHolder(profession)));
+   }
+
+   @Override
+   public Villager.Type getVillagerType() {
+      return CraftVillager.CraftType.minecraftHolderToBukkit(this.getHandle().getVillagerData().type());
+   }
+
+   @Override
+   public void setVillagerType(Villager.Type type) {
+      Preconditions.checkArgument(type != null, "Type cannot be null");
+      this.getHandle().setVillagerData(this.getHandle().getVillagerData().withType(CraftVillager.CraftType.bukkitToMinecraftHolder(type)));
+   }
+
+   @Override
+   public int getVillagerLevel() {
+      return this.getHandle().getVillagerData().level();
+   }
+
+   @Override
+   public void setVillagerLevel(int level) {
+      Preconditions.checkArgument(1 <= level && level <= 5, "level (%s) must be between [1, 5]", level);
+      this.getHandle().setVillagerData(this.getHandle().getVillagerData().withLevel(level));
+   }
+
+   @Override
+   public int getVillagerExperience() {
+      return this.getHandle().getVillagerXp();
+   }
+
+   @Override
+   public void setVillagerExperience(int experience) {
+      Preconditions.checkArgument(experience >= 0, "Experience (%s) must be positive", experience);
+      this.getHandle().setVillagerXp(experience);
+   }
+
+   @Override
+   public boolean increaseLevel(int amount) {
+      Preconditions.checkArgument(amount > 0, "Level earned must be positive");
+      int supposedFinalLevel = this.getVillagerLevel() + amount;
+      Preconditions.checkArgument(
+         1 <= supposedFinalLevel && supposedFinalLevel <= 5,
+         "Final level reached after the donation (%d) must be between [%d, %d]".formatted(supposedFinalLevel, 1, 5)
+      );
+      Int2ObjectMap<VillagerTrades.ItemListing[]> trades = VillagerTrades.TRADES.get(this.getHandle().getVillagerData().profession().unwrapKey().orElseThrow());
+      if (trades != null && !trades.isEmpty()) {
+         while (amount > 0) {
+            this.getHandle().increaseMerchantCareer((ServerLevel)this.getHandle().level());
+            amount--;
+         }
+
+         return true;
+      } else {
+         this.getHandle().setVillagerData(this.getHandle().getVillagerData().withLevel(supposedFinalLevel));
+         return false;
+      }
+   }
+
+   @Override
+   public boolean addTrades(int amount) {
+      Preconditions.checkArgument(amount > 0, "Number of trades unlocked must be positive");
+      return this.getHandle().updateTrades(amount);
+   }
+
+   @Override
+   public int getRestocksToday() {
+      return this.getHandle().numberOfRestocksToday;
+   }
+
+   @Override
+   public void setRestocksToday(int restocksToday) {
+      this.getHandle().numberOfRestocksToday = restocksToday;
+   }
+
+   @Override
+   public boolean sleep(Location location) {
+      Preconditions.checkArgument(location != null, "Location cannot be null");
+      Preconditions.checkArgument(location.getWorld() != null, "Location needs to be in a world");
+      Preconditions.checkArgument(location.getWorld().equals(this.getWorld()), "Cannot sleep across worlds");
+      Preconditions.checkState(!this.getHandle().generation, "Cannot sleep during world generation");
+      BlockPos position = CraftLocation.toBlockPosition(location);
+      BlockState state = this.getHandle().level().getBlockState(position);
+      if (!(state.getBlock() instanceof BedBlock)) {
+         return false;
+      }
+
+      this.getHandle().startSleeping(position);
+      return true;
+   }
+
+   @Override
+   public void wakeup() {
+      Preconditions.checkState(this.isSleeping(), "Cannot wakeup if not sleeping");
+      Preconditions.checkState(!this.getHandle().generation, "Cannot wakeup during world generation");
+      this.getHandle().stopSleeping();
+   }
+
+   @Override
+   public void shakeHead() {
+      this.getHandle().setUnhappy();
+   }
+
+   @Override
+   public ZombieVillager zombify() {
+      net.minecraft.world.entity.monster.zombie.ZombieVillager entityzombievillager = Zombie.convertVillagerToZombieVillager(
+         this.getHandle().level().getMinecraftWorld(),
+         this.getHandle(),
+         this.getHandle().blockPosition(),
+         this.isSilent(),
+         EntityTransformEvent.TransformReason.INFECTION,
+         CreatureSpawnEvent.SpawnReason.CUSTOM
+      );
+      return entityzombievillager != null ? (ZombieVillager)entityzombievillager.getBukkitEntity() : null;
+   }
+
+   @Override
+   public Reputation getReputation(UUID uniqueId) {
+      GossipContainer.EntityGossips rep = this.getHandle().getGossips().gossips.get(uniqueId);
+      return rep == null ? new Reputation(new EnumMap<>(ReputationType.class)) : rep.getPaperReputation();
+   }
+
+   @Override
+   public Map<UUID, Reputation> getReputations() {
+      return this.getHandle().getGossips().gossips.entrySet().stream().collect(Collectors.toMap(Entry::getKey, entry -> entry.getValue().getPaperReputation()));
+   }
+
+   @Override
+   public void setReputation(UUID uniqueId, Reputation reputation) {
+      GossipContainer.EntityGossips nmsReputation = this.getHandle().getGossips().gossips.computeIfAbsent(uniqueId, key -> new GossipContainer.EntityGossips());
+      nmsReputation.assignFromPaperReputation(reputation);
+   }
+
+   @Override
+   public void setReputations(Map<UUID, Reputation> reputations) {
+      for (Entry<UUID, Reputation> entry : reputations.entrySet()) {
+         this.setReputation(entry.getKey(), entry.getValue());
+      }
+   }
+
+   @Override
+   public void clearReputations() {
+      this.getHandle().getGossips().gossips.clear();
+   }
+
+   @Override
+   public void updateDemand() {
+      this.getHandle().updateDemand();
+   }
+
+   @Override
+   public void restock() {
+      this.getHandle().restock();
+   }
+
+   public static class CraftProfession extends OldEnumHolderable<Villager.Profession, VillagerProfession> implements Villager.Profession {
+      private static int count = 0;
+
+      public static Villager.Profession minecraftToBukkit(VillagerProfession minecraft) {
+         return CraftRegistry.minecraftToBukkit(minecraft, Registries.VILLAGER_PROFESSION);
+      }
+
+      public static Villager.Profession minecraftHolderToBukkit(Holder<VillagerProfession> minecraft) {
+         return CraftRegistry.minecraftHolderToBukkit(minecraft, Registries.VILLAGER_PROFESSION);
+      }
+
+      public static Holder<VillagerProfession> bukkitToMinecraftHolder(Villager.Profession bukkit) {
+         return CraftRegistry.bukkitToMinecraftHolder(bukkit);
+      }
+
+      public CraftProfession(Holder<VillagerProfession> holder) {
+         super(holder, count++);
+      }
+   }
+
+   public static class CraftType extends OldEnumHolderable<Villager.Type, VillagerType> implements Villager.Type {
+      private static int count = 0;
+
+      public static Villager.Type minecraftHolderToBukkit(Holder<VillagerType> minecraft) {
+         return CraftRegistry.minecraftHolderToBukkit(minecraft, Registries.VILLAGER_TYPE);
+      }
+
+      public static Holder<VillagerType> bukkitToMinecraftHolder(Villager.Type bukkit) {
+         return CraftRegistry.bukkitToMinecraftHolder(bukkit);
+      }
+
+      public CraftType(Holder<VillagerType> holder) {
+         super(holder, count++);
+      }
+   }
+}

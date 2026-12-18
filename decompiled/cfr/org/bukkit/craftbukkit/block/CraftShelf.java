@@ -1,0 +1,50 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package org.bukkit.craftbukkit.block;
+
+import net.minecraft.world.level.block.entity.ShelfBlockEntity;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Shelf;
+import org.bukkit.craftbukkit.block.CraftBlockEntityState;
+import org.bukkit.craftbukkit.inventory.CraftInventoryShelf;
+import org.bukkit.inventory.ShelfInventory;
+
+public class CraftShelf
+extends CraftBlockEntityState<ShelfBlockEntity>
+implements Shelf {
+    private static transient /* synthetic */ String ofAkXFPGmD = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public CraftShelf(World world, ShelfBlockEntity blockEntity) {
+        super(world, blockEntity);
+    }
+
+    protected CraftShelf(CraftShelf state, Location location) {
+        super(state, location);
+    }
+
+    @Override
+    public ShelfInventory getSnapshotInventory() {
+        return new CraftInventoryShelf((ShelfBlockEntity)this.getSnapshot());
+    }
+
+    @Override
+    public ShelfInventory getInventory() {
+        if (!this.isPlaced()) {
+            return this.getSnapshotInventory();
+        }
+        return new CraftInventoryShelf((ShelfBlockEntity)this.getBlockEntity());
+    }
+
+    @Override
+    public CraftBlockEntityState<ShelfBlockEntity> copy() {
+        return new CraftShelf(this, null);
+    }
+
+    @Override
+    public CraftBlockEntityState<ShelfBlockEntity> copy(Location location) {
+        return new CraftShelf(this, location);
+    }
+}
+

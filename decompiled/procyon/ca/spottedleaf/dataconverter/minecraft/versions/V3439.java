@@ -1,0 +1,102 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package ca.spottedleaf.dataconverter.minecraft.versions;
+
+import ca.spottedleaf.dataconverter.minecraft.util.ComponentUtils;
+import ca.spottedleaf.dataconverter.types.ListType;
+import ca.spottedleaf.dataconverter.converters.DataConverter;
+import ca.spottedleaf.dataconverter.converters.datatypes.DataType;
+import ca.spottedleaf.dataconverter.minecraft.walkers.generic.WalkerUtils;
+import ca.spottedleaf.dataconverter.minecraft.datatypes.MCTypeRegistry;
+import ca.spottedleaf.dataconverter.types.MapType;
+
+public final class V3439
+{
+    private static final int VERSION = 3439;
+    
+    private static void handleSignText(final MapType text, final long fromVersion, final long toVersion) {
+        if (text == null) {
+            return;
+        }
+        WalkerUtils.convertList(MCTypeRegistry.TEXT_COMPONENT, text, "messages", fromVersion, toVersion);
+        WalkerUtils.convertList(MCTypeRegistry.TEXT_COMPONENT, text, "filtered_messages", fromVersion, toVersion);
+    }
+    
+    static void registerSign(final int version, final String id) {
+        MCTypeRegistry.TILE_ENTITY.addWalker(version, id, (data, fromVersion, toVersion) -> {
+            handleSignText(data.getMap("front_text"), fromVersion, toVersion);
+            handleSignText(data.getMap("back_text"), fromVersion, toVersion);
+            return null;
+        });
+    }
+    
+    public static void register() {
+        final DataConverter<MapType, MapType> signTileUpdater = new DataConverter<MapType, MapType>(3439) {
+            private static final String DEFAULT_COLOR = "black";
+            
+            private static ListType migrateToList(final MapType root, final String prefix) {
+                if (root == null) {
+                    return null;
+                }
+                final ListType ret = root.getTypeUtil().createEmptyList();
+                ret.addString(root.getString(prefix.concat("1"), ComponentUtils.EMPTY));
+                ret.addString(root.getString(prefix.concat("2"), ComponentUtils.EMPTY));
+                ret.addString(root.getString(prefix.concat("3"), ComponentUtils.EMPTY));
+                ret.addString(root.getString(prefix.concat("4"), ComponentUtils.EMPTY));
+                return ret;
+            }
+            
+            @Override
+            public MapType convert(final MapType data, final long sourceVersion, final long toVersion) {
+                final MapType frontText = data.getTypeUtil().createEmptyMap();
+                data.setMap("front_text", frontText);
+                final ListType frontMessages = migrateToList(data, "Text");
+                frontText.setList("messages", frontMessages);
+                ListType frontFilteredMessages = null;
+                for (int i = 0; i < 4; ++i) {
+                    final String filtered = data.getString("FilteredText" + i);
+                    if (filtered == null) {
+                        if (frontFilteredMessages != null) {
+                            frontFilteredMessages.addString(frontMessages.getString(i));
+                        }
+                    }
+                    else {
+                        if (frontFilteredMessages == null) {
+                            frontFilteredMessages = data.getTypeUtil().createEmptyList();
+                            for (int k = 0; k < i; ++k) {
+                                frontFilteredMessages.addString(frontMessages.getString(k));
+                            }
+                        }
+                        frontFilteredMessages.addString(filtered);
+                    }
+                }
+                if (frontFilteredMessages != null) {
+                    frontText.setList("filtered_messages", frontFilteredMessages);
+                }
+                frontText.setString("color", data.getString("Color", "black"));
+                frontText.setBoolean("has_glowing_text", data.getBoolean("GlowingText", false));
+                frontText.setBoolean("_filtered_correct", true);
+                final MapType backText = data.getTypeUtil().createEmptyMap();
+                data.setMap("back_text", backText);
+                final ListType blankMessages = data.getTypeUtil().createEmptyList();
+                backText.setList("messages", blankMessages);
+                for (int j = 0; j < 4; ++j) {
+                    blankMessages.addString(ComponentUtils.EMPTY);
+                }
+                backText.setString("color", "black");
+                backText.setBoolean("has_glowing_text", false);
+                data.setBoolean("is_waxed", false);
+                return null;
+            }
+        };
+        MCTypeRegistry.TILE_ENTITY.addConverterForId("minecraft:sign", signTileUpdater);
+        MCTypeRegistry.TILE_ENTITY.addConverterForId("minecraft:hanging_sign", signTileUpdater);
+        registerSign(3439, "minecraft:sign");
+        registerSign(3439, "minecraft:hanging_sign");
+    }
+    
+    private V3439() {
+    }
+}

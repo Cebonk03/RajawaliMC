@@ -1,0 +1,73 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.world.entity.ai.goal;
+
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import java.util.EnumSet;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.animal.wolf.Wolf;
+
+public class BegGoal extends Goal
+{
+    private final Wolf wolf;
+    private Player player;
+    private final ServerLevel level;
+    private final float lookDistance;
+    private int lookTime;
+    private final TargetingConditions begTargeting;
+    
+    public BegGoal(final Wolf wolf, final float lookDistance) {
+        this.wolf = wolf;
+        this.level = Goal.getServerLevel(wolf);
+        this.lookDistance = lookDistance;
+        this.begTargeting = TargetingConditions.forNonCombat().range(lookDistance);
+        this.setFlags(EnumSet.of(Flag.LOOK));
+    }
+    
+    @Override
+    public boolean canUse() {
+        this.player = this.level.getNearestPlayer(this.begTargeting, this.wolf);
+        return this.player != null && this.playerHoldingInteresting(this.player);
+    }
+    
+    @Override
+    public boolean canContinueToUse() {
+        return this.player.isAlive() && this.wolf.distanceToSqr(this.player) <= this.lookDistance * this.lookDistance && this.lookTime > 0 && this.playerHoldingInteresting(this.player);
+    }
+    
+    @Override
+    public void start() {
+        this.wolf.setIsInterested(true);
+        this.lookTime = this.adjustedTickDelay(40 + this.wolf.getRandom().nextInt(40));
+    }
+    
+    @Override
+    public void stop() {
+        this.wolf.setIsInterested(false);
+        this.player = null;
+    }
+    
+    @Override
+    public void tick() {
+        this.wolf.getLookControl().setLookAt(this.player.getX(), this.player.getEyeY(), this.player.getZ(), 10.0f, (float)this.wolf.getMaxHeadXRot());
+        --this.lookTime;
+    }
+    
+    private boolean playerHoldingInteresting(final Player player) {
+        for (final InteractionHand interactionHand : InteractionHand.values()) {
+            final ItemStack itemInHand = player.getItemInHand(interactionHand);
+            if (itemInHand.is(Items.BONE) || this.wolf.isFood(itemInHand)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

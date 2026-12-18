@@ -1,0 +1,139 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package org.apache.logging.log4j.io;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.nio.ByteBuffer;
+import java.io.InputStreamReader;
+import org.apache.logging.log4j.Marker;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.spi.ExtendedLogger;
+
+public class ByteStreamLogger
+{
+    private static final int BUFFER_SIZE = 1024;
+    private final ExtendedLogger logger;
+    private final Level level;
+    private final Marker marker;
+    private final InputStreamReader reader;
+    private final char[] msgBuf;
+    private final StringBuilder msg;
+    private boolean closed;
+    private final ByteBuffer buf;
+    
+    public ByteStreamLogger(final ExtendedLogger logger, final Level level, final Marker marker, final Charset charset) {
+        this.msgBuf = new char[1024];
+        this.msg = new StringBuilder();
+        this.buf = ByteBuffer.allocate(1024);
+        this.logger = logger;
+        this.level = ((level == null) ? logger.getLevel() : level);
+        this.marker = marker;
+        this.reader = new InputStreamReader(new ByteBufferInputStream((ByteStreamLogger.ByteStreamLogger$1)null), (charset == null) ? Charset.defaultCharset() : charset);
+    }
+    
+    public void close(final String fqcn) {
+        synchronized (this.msg) {
+            this.closed = true;
+            this.logEnd(fqcn);
+        }
+    }
+    
+    private void extractMessages(final String fqcn) throws IOException {
+        if (this.closed) {
+            return;
+        }
+        for (int read = this.reader.read(this.msgBuf); read > 0; read = this.reader.read(this.msgBuf)) {
+            int off = 0;
+            for (int pos = 0; pos < read; ++pos) {
+                switch (this.msgBuf[pos]) {
+                    case '\r': {
+                        this.msg.append(this.msgBuf, off, pos - off);
+                        off = pos + 1;
+                        break;
+                    }
+                    case '\n': {
+                        this.msg.append(this.msgBuf, off, pos - off);
+                        off = pos + 1;
+                        this.log(fqcn);
+                        break;
+                    }
+                }
+            }
+            this.msg.append(this.msgBuf, off, read - off);
+        }
+    }
+    
+    private void log(final String fqcn) {
+        this.logger.logIfEnabled(fqcn, this.level, this.marker, this.msg.toString());
+        this.msg.setLength();
+    }
+    
+    private void logEnd(final String fqcn) {
+        if (this.msg.length() > 0) {
+            this.log(fqcn);
+        }
+    }
+    
+    public void put(final String fqcn, final byte[] b, final int off, final int len) throws IOException {
+        int curOff = off;
+        int curLen = len;
+        if (curLen >= 0) {
+            synchronized (this.msg) {
+                while (curLen > this.buf.remaining()) {
+                    final int remaining = this.buf.remaining();
+                    this.buf.put(b, curOff, remaining);
+                    curLen -= remaining;
+                    curOff += remaining;
+                    this.extractMessages(fqcn);
+                }
+                this.buf.put(b, curOff, curLen);
+                this.extractMessages(fqcn);
+            }
+        }
+        else {
+            this.logEnd(fqcn);
+        }
+    }
+    
+    public void put(final String fqcn, final int b) throws IOException {
+        if (b >= 0) {
+            synchronized (this.msg) {
+                this.buf.put((byte)(b & 0xFF));
+                this.extractMessages(fqcn);
+            }
+        }
+        else {
+            this.logEnd(fqcn);
+        }
+    }
+    
+    private class ByteBufferInputStream extends InputStream
+    {
+        @Override
+        public int read() throws IOException {
+            ByteStreamLogger.this.buf.flip();
+            int result = -1;
+            if (ByteStreamLogger.this.buf.limit() > 0) {
+                result = (ByteStreamLogger.this.buf.get() & 0xFF);
+            }
+            ByteStreamLogger.this.buf.compact();
+            return result;
+        }
+        
+        @Override
+        public int read(final byte[] bytes, final int off, final int len) throws IOException {
+            ByteStreamLogger.this.buf.flip();
+            int result = -1;
+            if (ByteStreamLogger.this.buf.limit() > 0) {
+                result = Math.min(len, ByteStreamLogger.this.buf.limit());
+                ByteStreamLogger.this.buf.get(bytes, off, result);
+            }
+            ByteStreamLogger.this.buf.compact();
+            return result;
+        }
+    }
+}

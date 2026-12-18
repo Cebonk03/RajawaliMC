@@ -1,0 +1,17 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.server.dialog;
+
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.server.dialog.action.ParsedTemplate;
+import net.minecraft.server.dialog.input.InputControl;
+
+public record Input(String key, InputControl control) {
+    public static final Codec<Input> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)ParsedTemplate.VARIABLE_CODEC.fieldOf("key")).forGetter(Input::key), InputControl.MAP_CODEC.forGetter(Input::control)).apply((Applicative<Input, ?>)instance, Input::new));
+    private static transient /* synthetic */ String kfFYOnJpZM = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+}
+

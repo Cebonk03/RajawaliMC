@@ -1,0 +1,56 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.level.storage.loot.functions;
+
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.Nameable;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootContextArg;
+import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunctions;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+
+public class CopyNameFunction
+extends LootItemConditionalFunction {
+    public static final MapCodec<CopyNameFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> CopyNameFunction.commonFields(instance).and(((MapCodec)LootContextArg.ENTITY_OR_BLOCK.fieldOf("source")).forGetter(copyNameFunction -> copyNameFunction.source)).apply((Applicative<CopyNameFunction, ?>)instance, CopyNameFunction::new));
+    private final LootContextArg<Object> source;
+    private static transient /* synthetic */ String VaVOQWWmwB = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    private CopyNameFunction(List<LootItemCondition> predicates, LootContextArg<?> source) {
+        super(predicates);
+        this.source = LootContextArg.cast(source);
+    }
+
+    public LootItemFunctionType<CopyNameFunction> getType() {
+        return LootItemFunctions.COPY_NAME;
+    }
+
+    @Override
+    public Set<ContextKey<?>> getReferencedContextParams() {
+        return Set.of(this.source.contextParam());
+    }
+
+    @Override
+    public ItemStack run(ItemStack stack, LootContext context) {
+        Object object = this.source.get(context);
+        if (object instanceof Nameable) {
+            Nameable nameable = (Nameable)object;
+            stack.set(DataComponents.CUSTOM_NAME, nameable.getCustomName());
+        }
+        return stack;
+    }
+
+    public static LootItemConditionalFunction.Builder<?> copyName(LootContextArg<?> source) {
+        return CopyNameFunction.simpleBuilder(predicates -> new CopyNameFunction((List<LootItemCondition>)predicates, source));
+    }
+}
+

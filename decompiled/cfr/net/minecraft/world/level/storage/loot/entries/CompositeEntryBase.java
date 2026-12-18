@@ -1,0 +1,65 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.level.storage.loot.entries;
+
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.ValidationContext;
+import net.minecraft.world.level.storage.loot.entries.ComposableEntryContainer;
+import net.minecraft.world.level.storage.loot.entries.LootPoolEntries;
+import net.minecraft.world.level.storage.loot.entries.LootPoolEntry;
+import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+
+public abstract class CompositeEntryBase
+extends LootPoolEntryContainer {
+    public static final ProblemReporter.Problem NO_CHILDREN_PROBLEM = new ProblemReporter.Problem(){
+        private static transient /* synthetic */ String DwDpmaaxvq = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+        @Override
+        public String description() {
+            return "Empty children list";
+        }
+    };
+    protected final List<LootPoolEntryContainer> children;
+    private final ComposableEntryContainer composedChildren;
+
+    protected CompositeEntryBase(List<LootPoolEntryContainer> children, List<LootItemCondition> conditions) {
+        super(conditions);
+        this.children = children;
+        this.composedChildren = this.compose(children);
+    }
+
+    @Override
+    public void validate(ValidationContext validationContext) {
+        super.validate(validationContext);
+        if (this.children.isEmpty()) {
+            validationContext.reportProblem(NO_CHILDREN_PROBLEM);
+        }
+        for (int i = 0; i < this.children.size(); ++i) {
+            this.children.get(i).validate(validationContext.forChild(new ProblemReporter.IndexedFieldPathElement("children", i)));
+        }
+    }
+
+    protected abstract ComposableEntryContainer compose(List<? extends ComposableEntryContainer> var1);
+
+    @Override
+    public final boolean expand(LootContext lootContext, Consumer<LootPoolEntry> entryConsumer) {
+        return this.canRun(lootContext) && this.composedChildren.expand(lootContext, entryConsumer);
+    }
+
+    public static <T extends CompositeEntryBase> MapCodec<T> createCodec(CompositeEntryConstructor<T> factory) {
+        return RecordCodecBuilder.mapCodec(instance -> instance.group(LootPoolEntries.CODEC.listOf().optionalFieldOf("children", List.of()).forGetter(compositeEntryBase -> compositeEntryBase.children)).and(CompositeEntryBase.commonFields(instance).t1()).apply(instance, factory::create));
+    }
+
+    @FunctionalInterface
+    public static interface CompositeEntryConstructor<T extends CompositeEntryBase> {
+        public T create(List<LootPoolEntryContainer> var1, List<LootItemCondition> var2);
+    }
+}
+

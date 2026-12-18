@@ -1,0 +1,16 @@
+package net.minecraft.world.entity.animal.wolf;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
+
+// $VF: synthetic class
+final class Wolf$$Lambda implements TargetingConditions.Selector {
+   private Wolf$$Lambda() {
+   }
+
+   @Override
+   public boolean test(LivingEntity var1, ServerLevel var2) {
+      return Wolf.lambda$static$0(var1, var2);
+   }
+}

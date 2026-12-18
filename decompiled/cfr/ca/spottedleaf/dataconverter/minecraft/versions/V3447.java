@@ -1,0 +1,27 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package ca.spottedleaf.dataconverter.minecraft.versions;
+
+import ca.spottedleaf.dataconverter.minecraft.converters.itemname.ConverterAbstractItemRename;
+import java.util.HashMap;
+
+public final class V3447 {
+    private static final int VERSION = 3447;
+    private static transient /* synthetic */ String ohnzsSNQbV = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public static void register() {
+        String[] targets = new String[]{"minecraft:angler_pottery_shard", "minecraft:archer_pottery_shard", "minecraft:arms_up_pottery_shard", "minecraft:blade_pottery_shard", "minecraft:brewer_pottery_shard", "minecraft:burn_pottery_shard", "minecraft:danger_pottery_shard", "minecraft:explorer_pottery_shard", "minecraft:friend_pottery_shard", "minecraft:heart_pottery_shard", "minecraft:heartbreak_pottery_shard", "minecraft:howl_pottery_shard", "minecraft:miner_pottery_shard", "minecraft:mourner_pottery_shard", "minecraft:plenty_pottery_shard", "minecraft:prize_pottery_shard", "minecraft:sheaf_pottery_shard", "minecraft:shelter_pottery_shard", "minecraft:skull_pottery_shard", "minecraft:snort_pottery_shard"};
+        HashMap<String, String> rename = new HashMap<String, String>(targets.length);
+        for (String target : targets) {
+            String replace = target.replace("_pottery_shard", "_pottery_sherd");
+            if (rename.put(target, replace) == null) continue;
+            throw new IllegalArgumentException("Duplicate target " + target);
+        }
+        ConverterAbstractItemRename.register(3447, rename::get);
+    }
+
+    private V3447() {
+    }
+}
+

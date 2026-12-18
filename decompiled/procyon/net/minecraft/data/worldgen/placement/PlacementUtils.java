@@ -1,0 +1,118 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.data.worldgen.placement;
+
+import net.minecraft.world.level.levelgen.placement.HeightRangePlacement;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
+import net.minecraft.world.level.levelgen.placement.HeightmapPlacement;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.placement.BlockPredicateFilter;
+import net.minecraft.world.level.levelgen.blockpredicates.BlockPredicate;
+import net.minecraft.world.level.levelgen.placement.PlacementFilter;
+import net.minecraft.util.valueproviders.IntProvider;
+import net.minecraft.world.level.levelgen.placement.CountPlacement;
+import net.minecraft.util.valueproviders.WeightedListInt;
+import net.minecraft.util.valueproviders.ConstantInt;
+import net.minecraft.util.random.WeightedList;
+import java.util.Collection;
+import java.util.List;
+import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.world.level.levelgen.placement.PlacementModifier;
+
+public class PlacementUtils
+{
+    public static final PlacementModifier HEIGHTMAP;
+    public static final PlacementModifier HEIGHTMAP_NO_LEAVES;
+    public static final PlacementModifier HEIGHTMAP_TOP_SOLID;
+    public static final PlacementModifier HEIGHTMAP_WORLD_SURFACE;
+    public static final PlacementModifier HEIGHTMAP_OCEAN_FLOOR;
+    public static final PlacementModifier FULL_RANGE;
+    public static final PlacementModifier RANGE_10_10;
+    public static final PlacementModifier RANGE_8_8;
+    public static final PlacementModifier RANGE_4_4;
+    public static final PlacementModifier RANGE_BOTTOM_TO_MAX_TERRAIN_HEIGHT;
+    
+    public static void bootstrap(final BootstrapContext<PlacedFeature> context) {
+        AquaticPlacements.bootstrap(context);
+        CavePlacements.bootstrap(context);
+        EndPlacements.bootstrap(context);
+        MiscOverworldPlacements.bootstrap(context);
+        NetherPlacements.bootstrap(context);
+        OrePlacements.bootstrap(context);
+        TreePlacements.bootstrap(context);
+        VegetationPlacements.bootstrap(context);
+        VillagePlacements.bootstrap(context);
+    }
+    
+    public static ResourceKey<PlacedFeature> createKey(final String key) {
+        return ResourceKey.create((ResourceKey<? extends Registry<PlacedFeature>>)Registries.PLACED_FEATURE, Identifier.withDefaultNamespace(key));
+    }
+    
+    public static void register(final BootstrapContext<PlacedFeature> context, final ResourceKey<PlacedFeature> key, final Holder<ConfiguredFeature<?, ?>> configuredFeature, final List<PlacementModifier> placements) {
+        context.register(key, new PlacedFeature(configuredFeature, List.copyOf((Collection<? extends PlacementModifier>)placements)));
+    }
+    
+    public static void register(final BootstrapContext<PlacedFeature> context, final ResourceKey<PlacedFeature> key, final Holder<ConfiguredFeature<?, ?>> configuredFeature, final PlacementModifier... placements) {
+        register(context, key, configuredFeature, List.of(placements));
+    }
+    
+    public static PlacementModifier countExtra(final int baseValue, final float chance, final int addedAmount) {
+        final float f = 1.0f / chance;
+        if (Math.abs(f - (int)f) > 1.0E-5f) {
+            throw new IllegalStateException("Chance data cannot be represented as list weight");
+        }
+        final WeightedList<IntProvider> weightedList = (WeightedList<IntProvider>)WeightedList.builder().add(ConstantInt.of(baseValue), (int)f - 1).add(ConstantInt.of(baseValue + addedAmount), 1).build();
+        return CountPlacement.of(new WeightedListInt(weightedList));
+    }
+    
+    public static PlacementFilter isEmpty() {
+        return BlockPredicateFilter.forPredicate(BlockPredicate.ONLY_IN_AIR_PREDICATE);
+    }
+    
+    public static BlockPredicateFilter filteredByBlockSurvival(final Block block) {
+        return BlockPredicateFilter.forPredicate(BlockPredicate.wouldSurvive(block.defaultBlockState(), BlockPos.ZERO));
+    }
+    
+    public static Holder<PlacedFeature> inlinePlaced(final Holder<ConfiguredFeature<?, ?>> feature, final PlacementModifier... placements) {
+        return Holder.direct(new PlacedFeature(feature, List.of(placements)));
+    }
+    
+    public static <FC extends FeatureConfiguration, F extends Feature<FC>> Holder<PlacedFeature> inlinePlaced(final F feature, final FC config, final PlacementModifier... placements) {
+        return inlinePlaced(Holder.direct((ConfiguredFeature<?, ?>)new ConfiguredFeature<Object, Object>(feature, config)), placements);
+    }
+    
+    public static <FC extends FeatureConfiguration, F extends Feature<FC>> Holder<PlacedFeature> onlyWhenEmpty(final F feature, final FC config) {
+        return filtered(feature, config, BlockPredicate.ONLY_IN_AIR_PREDICATE);
+    }
+    
+    public static <FC extends FeatureConfiguration, F extends Feature<FC>> Holder<PlacedFeature> filtered(final F feature, final FC config, final BlockPredicate predicate) {
+        return inlinePlaced(feature, config, BlockPredicateFilter.forPredicate(predicate));
+    }
+    
+    static {
+        HEIGHTMAP = HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING);
+        HEIGHTMAP_NO_LEAVES = HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES);
+        HEIGHTMAP_TOP_SOLID = HeightmapPlacement.onHeightmap(Heightmap.Types.OCEAN_FLOOR_WG);
+        HEIGHTMAP_WORLD_SURFACE = HeightmapPlacement.onHeightmap(Heightmap.Types.WORLD_SURFACE_WG);
+        HEIGHTMAP_OCEAN_FLOOR = HeightmapPlacement.onHeightmap(Heightmap.Types.OCEAN_FLOOR);
+        FULL_RANGE = HeightRangePlacement.uniform(VerticalAnchor.bottom(), VerticalAnchor.top());
+        RANGE_10_10 = HeightRangePlacement.uniform(VerticalAnchor.aboveBottom(10), VerticalAnchor.belowTop(10));
+        RANGE_8_8 = HeightRangePlacement.uniform(VerticalAnchor.aboveBottom(8), VerticalAnchor.belowTop(8));
+        RANGE_4_4 = HeightRangePlacement.uniform(VerticalAnchor.aboveBottom(4), VerticalAnchor.belowTop(4));
+        RANGE_BOTTOM_TO_MAX_TERRAIN_HEIGHT = HeightRangePlacement.uniform(VerticalAnchor.bottom(), VerticalAnchor.absolute(256));
+    }
+}

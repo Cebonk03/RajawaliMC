@@ -1,0 +1,12 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package org.bukkit.block.data.type;
+
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.Ageable;
+
+public interface PitcherCrop extends Ageable, Bisected
+{
+}

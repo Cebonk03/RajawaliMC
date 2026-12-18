@@ -1,0 +1,28 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.entity;
+
+import net.minecraft.world.entity.ConversionType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.scores.PlayerTeam;
+import org.jspecify.annotations.Nullable;
+
+public record ConversionParams(ConversionType type, boolean keepEquipment, boolean preserveCanPickUpLoot, @Nullable PlayerTeam team) {
+    private static transient /* synthetic */ String GgACkgQyEB = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public static ConversionParams single(Mob mob, boolean keepEquipment, boolean preserveCanPickUpLoot) {
+        return new ConversionParams(ConversionType.SINGLE, keepEquipment, preserveCanPickUpLoot, mob.getTeam());
+    }
+
+    @FunctionalInterface
+    public static interface CancellingAfterConversion<T extends Mob> {
+        public boolean finalizeConversionOrCancel(T var1);
+    }
+
+    @FunctionalInterface
+    public static interface AfterConversion<T extends Mob> {
+        public void finalizeConversion(T var1);
+    }
+}
+

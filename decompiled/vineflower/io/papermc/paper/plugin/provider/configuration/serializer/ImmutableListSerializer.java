@@ -1,0 +1,36 @@
+package io.papermc.paper.plugin.provider.configuration.serializer;
+
+import com.google.common.collect.ImmutableList;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.util.List;
+import org.checkerframework.checker.nullness.qual.Nullable;
+import org.spongepowered.configurate.serialize.SerializationException;
+import org.spongepowered.configurate.util.CheckedConsumer;
+
+public class ImmutableListSerializer extends ImmutableCollectionSerializer<ImmutableList.Builder<?>, List<?>> {
+   @Override
+   protected Type elementType(Type containerType) throws SerializationException {
+      if (!(containerType instanceof ParameterizedType)) {
+         throw new SerializationException(containerType, "Raw types are not supported for collections");
+      } else {
+         return ((ParameterizedType)containerType).getActualTypeArguments()[0];
+      }
+   }
+
+   protected ImmutableList.Builder<?> createNew(int size) {
+      return ImmutableList.builderWithExpectedSize(size);
+   }
+
+   protected void forEachElement(List<?> collection, CheckedConsumer<Object, SerializationException> action) throws SerializationException {
+      for (Object obj : collection) {
+         action.accept(obj);
+      }
+   }
+
+   protected void deserializeSingle(ImmutableList.Builder<?> builder, @Nullable Object deserialized) throws SerializationException {
+      if (deserialized != null) {
+         ((ImmutableList.Builder<Object>)builder).add(deserialized);
+      }
+   }
+}

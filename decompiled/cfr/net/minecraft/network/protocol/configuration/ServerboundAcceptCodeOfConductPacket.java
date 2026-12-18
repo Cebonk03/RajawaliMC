@@ -1,0 +1,29 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.network.protocol.configuration;
+
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketType;
+import net.minecraft.network.protocol.configuration.ConfigurationPacketTypes;
+import net.minecraft.network.protocol.configuration.ServerConfigurationPacketListener;
+
+public record ServerboundAcceptCodeOfConductPacket() implements Packet<ServerConfigurationPacketListener>
+{
+    public static final ServerboundAcceptCodeOfConductPacket INSTANCE = new ServerboundAcceptCodeOfConductPacket();
+    public static final StreamCodec<ByteBuf, ServerboundAcceptCodeOfConductPacket> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+    private static transient /* synthetic */ String LxTTOHYtna = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    @Override
+    public PacketType<ServerboundAcceptCodeOfConductPacket> type() {
+        return ConfigurationPacketTypes.SERVERBOUND_ACCEPT_CODE_OF_CONDUCT;
+    }
+
+    @Override
+    public void handle(ServerConfigurationPacketListener handler) {
+        handler.handleAcceptCodeOfConduct(this);
+    }
+}
+

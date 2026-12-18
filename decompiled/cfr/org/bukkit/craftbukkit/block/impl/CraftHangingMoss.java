@@ -1,0 +1,36 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package org.bukkit.craftbukkit.block.impl;
+
+import io.papermc.paper.annotation.GeneratedClass;
+import net.minecraft.world.level.block.HangingMossBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import org.bukkit.block.data.type.HangingMoss;
+import org.bukkit.craftbukkit.block.data.CraftBlockData;
+import org.jspecify.annotations.NullMarked;
+
+@NullMarked
+@GeneratedClass
+public class CraftHangingMoss
+extends CraftBlockData
+implements HangingMoss {
+    private static final BooleanProperty TIP = HangingMossBlock.TIP;
+    private static transient /* synthetic */ String QwNvDGhtsh = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public CraftHangingMoss(BlockState state) {
+        super(state);
+    }
+
+    @Override
+    public boolean isTip() {
+        return this.get(TIP);
+    }
+
+    @Override
+    public void setTip(boolean tip) {
+        this.set(TIP, tip);
+    }
+}
+

@@ -1,0 +1,43 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.core.particles;
+
+import net.minecraft.network.codec.ByteBufCodecs;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+
+public class PowerParticleOption implements ParticleOptions
+{
+    private final ParticleType<PowerParticleOption> type;
+    private final float power;
+    
+    public static MapCodec<PowerParticleOption> codec(final ParticleType<PowerParticleOption> type) {
+        return Codec.FLOAT.xmap(power -> new PowerParticleOption(type, power), powerParticleOption -> powerParticleOption.power).optionalFieldOf("power", create(type, 1.0f));
+    }
+    
+    public static StreamCodec<? super ByteBuf, PowerParticleOption> streamCodec(final ParticleType<PowerParticleOption> type) {
+        return ByteBufCodecs.FLOAT.map(power -> new PowerParticleOption(type, power), powerParticleOption -> powerParticleOption.power);
+    }
+    
+    private PowerParticleOption(final ParticleType<PowerParticleOption> type, final float power) {
+        this.type = type;
+        this.power = power;
+    }
+    
+    @Override
+    public ParticleType<PowerParticleOption> getType() {
+        return this.type;
+    }
+    
+    public float getPower() {
+        return this.power;
+    }
+    
+    public static PowerParticleOption create(final ParticleType<PowerParticleOption> type, final float power) {
+        return new PowerParticleOption(type, power);
+    }
+}

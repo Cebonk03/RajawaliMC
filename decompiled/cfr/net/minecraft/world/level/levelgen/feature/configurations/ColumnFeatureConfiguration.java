@@ -1,0 +1,33 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.level.levelgen.feature.configurations;
+
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.util.valueproviders.IntProvider;
+import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
+
+public class ColumnFeatureConfiguration
+implements FeatureConfiguration {
+    public static final Codec<ColumnFeatureConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)IntProvider.codec(0, 3).fieldOf("reach")).forGetter(config -> config.reach), ((MapCodec)IntProvider.codec(1, 10).fieldOf("height")).forGetter(config -> config.height)).apply((Applicative<ColumnFeatureConfiguration, ?>)instance, ColumnFeatureConfiguration::new));
+    private final IntProvider reach;
+    private final IntProvider height;
+    private static transient /* synthetic */ String dGpQBJtREG = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public ColumnFeatureConfiguration(IntProvider reach, IntProvider height) {
+        this.reach = reach;
+        this.height = height;
+    }
+
+    public IntProvider reach() {
+        return this.reach;
+    }
+
+    public IntProvider height() {
+        return this.height;
+    }
+}
+

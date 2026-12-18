@@ -1,0 +1,47 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.world.entity;
+
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
+
+public interface ItemOwner
+{
+    Level level();
+    
+    Vec3 position();
+    
+    float getVisualRotationYInDegrees();
+    
+    default LivingEntity asLivingEntity() {
+        return null;
+    }
+    
+    default ItemOwner offsetFromOwner(final ItemOwner owner, final Vec3 offset) {
+        return new OffsetFromOwner(owner, offset);
+    }
+    
+    record OffsetFromOwner(ItemOwner owner, Vec3 offset) implements ItemOwner {
+        @Override
+        public Level level() {
+            return this.owner.level();
+        }
+        
+        @Override
+        public Vec3 position() {
+            return this.owner.position().add(this.offset);
+        }
+        
+        @Override
+        public float getVisualRotationYInDegrees() {
+            return this.owner.getVisualRotationYInDegrees();
+        }
+        
+        @Override
+        public LivingEntity asLivingEntity() {
+            return this.owner.asLivingEntity();
+        }
+    }
+}

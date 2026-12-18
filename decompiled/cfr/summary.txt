@@ -1,0 +1,244 @@
+Summary for /home/codespace/UniverseSpigot-1.21.11-hmm.jar
+Decompiled with CFR 0.152
+
+
+net.minecraft.world.entity.vehicle.VehicleEntity
+----------------------------
+
+hurtServer(net.minecraft.server.level.ServerLevel net.minecraft.world.damagesource.DamageSource float )
+  Unable to fully structure code
+
+
+com.destroystokyo.paper.PaperVersionFetcher
+----------------------------
+
+fetchMinecraftVersionList()
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [2[TRYBLOCK]], but top level block is 22[WHILELOOP]
+
+
+io.netty.util.concurrent.SingleThreadEventExecutor
+----------------------------
+
+run()
+  Loose catch block
+
+
+net.minecraft.server.level.ServerChunkCache
+----------------------------
+
+tickChunks(net.minecraft.util.profiling.ProfilerFiller long )
+  Could not resolve type clashes
+  Unable to fully structure code
+
+
+io.netty.channel.uring.SockaddrIn
+----------------------------
+
+getIPv6(java.nio.ByteBuffer byte[] byte[] )
+  Loose catch block
+
+
+net.minecraft.world.level.storage.PlayerDataStorage
+----------------------------
+
+markAsSaving(java.util.UUID java.lang.String )
+  Loose catch block
+
+
+io.netty.util.NetUtil
+----------------------------
+
+sysctlGetInt(java.lang.String )
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [10[FORLOOP]], but top level block is 3[TRYBLOCK]
+
+
+net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl
+----------------------------
+
+tick()
+  Unable to fully structure code
+
+
+com.universeprojects.util.thread.pathfinder.util.NodeEvaluatorFeatures
+----------------------------
+
+fromNodeEvaluator(net.minecraft.world.level.pathfinder.NodeEvaluator )
+  Unable to fully structure code
+
+
+org.jline.reader.impl.LineReaderImpl
+----------------------------
+
+readLine(java.lang.String java.lang.String org.jline.reader.MaskingCallback java.lang.String )
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [3[TRYBLOCK], 1[TRYBLOCK]], but top level block is 13[CASE]
+
+
+net.minecraft.server.network.LegacyQueryHandler
+----------------------------
+
+channelRead(io.netty.channel.ChannelHandlerContext java.lang.Object )
+  Unable to fully structure code
+
+
+net.minecraft.world.item.MaceItem
+----------------------------
+
+lambda$knockbackPredicate$1(net.minecraft.world.entity.Entity net.minecraft.world.entity.Entity net.minecraft.world.entity.LivingEntity )
+  Unable to fully structure code
+
+
+org.eclipse.aether.internal.impl.DefaultFileProcessor
+----------------------------
+
+copy(java.io.File java.io.File org.eclipse.aether.spi.io.FileProcessor$ProgressListener )
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Started 2 blocks at once
+
+
+net.minecraft.world.entity.animal.rabbit.Rabbit
+----------------------------
+
+getBreedOffspring(net.minecraft.server.level.ServerLevel net.minecraft.world.entity.AgeableMob )
+  Unable to fully structure code
+
+
+net.minecraft.world.level.block.BeehiveBlock
+----------------------------
+
+useItemOn(net.minecraft.world.item.ItemStack net.minecraft.world.level.block.state.BlockState net.minecraft.world.level.Level net.minecraft.core.BlockPos net.minecraft.world.entity.player.Player net.minecraft.world.InteractionHand net.minecraft.world.phys.BlockHitResult )
+  Unable to fully structure code
+
+
+net.minecraft.world.item.component.TypedEntityData
+----------------------------
+
+loadInto(net.minecraft.world.level.block.entity.BlockEntity net.minecraft.core.HolderLookup$Provider )
+  Unable to fully structure code
+
+
+org.apache.commons.lang3.CharSequenceUtils
+----------------------------
+
+lastIndexOf(java.lang.CharSequence java.lang.CharSequence int )
+  Unable to fully structure code
+
+
+org.objectweb.asm.signature.SignatureReader
+----------------------------
+
+parseType(java.lang.String int org.objectweb.asm.signature.SignatureVisitor )
+  Unable to fully structure code
+
+
+net.minecraft.advancements.criterion.EntityFlagsPredicate
+----------------------------
+
+matches(net.minecraft.world.entity.Entity )
+  Unable to fully structure code
+
+
+com.google.gson.internal.GsonTypes
+----------------------------
+
+resolve(java.lang.reflect.Type java.lang.Class<?> java.lang.reflect.Type java.util.Map<java.lang.reflect.TypeVariable<?>, java.lang.reflect.Type> )
+  Unable to fully structure code
+
+
+com.mojang.brigadier.tree.CommandNode
+----------------------------
+
+getRelevantNodes(com.mojang.brigadier.StringReader java.lang.Object )
+  Unable to fully structure code
+
+
+net.minecraft.util.HttpUtil
+----------------------------
+
+downloadFile(java.nio.file.Path java.net.URL java.util.Map<java.lang.String, java.lang.String> com.google.common.hash.HashFunction com.google.common.hash.HashCode int java.net.Proxy net.minecraft.util.HttpUtil$DownloadProgressListener )
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [9[CATCHBLOCK], 2[TRYBLOCK]], but top level block is 4[TRYBLOCK]
+
+
+io.netty.util.internal.NativeLibraryLoader
+----------------------------
+
+loadLibrary(java.lang.ClassLoader java.lang.String boolean )
+  Loose catch block
+
+
+net.minecraft.server.commands.data.DataCommands
+----------------------------
+
+getData(net.minecraft.commands.CommandSourceStack net.minecraft.server.commands.data.DataAccessor net.minecraft.commands.arguments.NbtPathArgument$NbtPath )
+  Loose catch block
+
+
+io.netty.channel.epoll.AbstractEpollServerChannel
+----------------------------
+
+epollInReady()
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [5[DOLOOP]], but top level block is 10[SIMPLE_IF_TAKEN]
+
+
+ca.spottedleaf.concurrentutil.executor.thread.BalancedPrioritisedThreadPool
+----------------------------
+
+join(long boolean )
+  Unable to fully structure code
+
+
+io.netty.handler.codec.MessageToMessageDecoder
+----------------------------
+
+channelRead(io.netty.channel.ChannelHandlerContext java.lang.Object )
+  Loose catch block
+
+
+net.minecraft.world.entity.LivingEntity
+----------------------------
+
+collectEquipmentChanges()
+  Could not resolve type clashes
+  Unable to fully structure code
+aiStep()
+  Unable to fully structure code
+
+
+net.minecraft.server.commands.ExecuteCommand
+----------------------------
+
+scheduleFunctionConditionsAndTest(T java.util.List<T> java.util.function.Function<T, T> java.util.function.IntPredicate com.mojang.brigadier.context.ContextChain<T> net.minecraft.nbt.CompoundTag net.minecraft.commands.execution.ExecutionControl<T> net.minecraft.server.commands.InCommandFunction<com.mojang.brigadier.context.CommandContext<T>, java.util.Collection<net.minecraft.commands.functions.CommandFunction<T>>> net.minecraft.commands.execution.ChainModifiers )
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Started 2 blocks at once
+
+
+org.jline.utils.NonBlockingInputStreamImpl
+----------------------------
+
+run()
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [29[UNCONDITIONALDOLOOP]], but top level block is 9[TRYBLOCK]
+
+
+org.jline.utils.NonBlockingReaderImpl
+----------------------------
+
+run()
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [25[UNCONDITIONALDOLOOP]], but top level block is 4[TRYBLOCK]
+
+
+net.minecraft.world.level.levelgen.feature.GeodeFeature
+----------------------------
+
+place(net.minecraft.world.level.levelgen.feature.FeaturePlaceContext<net.minecraft.world.level.levelgen.feature.configurations.GeodeConfiguration> boolean )
+  Could not resolve type clashes
+
+
+net.minecraft.core.dispenser.DispenseItemBehavior
+----------------------------
+
+execute(net.minecraft.core.dispenser.BlockSource net.minecraft.world.item.ItemStack )
+  Unable to fully structure code
+
+
+org.bukkit.craftbukkit.util.CraftChatMessage
+----------------------------
+
+<init>(java.lang.String boolean boolean )
+  Unable to fully structure code

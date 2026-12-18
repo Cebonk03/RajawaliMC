@@ -1,0 +1,56 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package org.bukkit.craftbukkit.entity;
+
+import com.destroystokyo.paper.loottable.PaperLootableEntityInventory;
+import net.minecraft.world.entity.vehicle.minecart.MinecartHopper;
+import org.bukkit.craftbukkit.CraftServer;
+import org.bukkit.craftbukkit.entity.CraftMinecartContainer;
+import org.bukkit.craftbukkit.inventory.CraftInventory;
+import org.bukkit.entity.minecart.HopperMinecart;
+import org.bukkit.inventory.Inventory;
+
+public class CraftMinecartHopper
+extends CraftMinecartContainer
+implements HopperMinecart,
+PaperLootableEntityInventory {
+    private final CraftInventory inventory;
+    private static transient /* synthetic */ String OENQPVuynY = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public CraftMinecartHopper(CraftServer server, MinecartHopper entity) {
+        super(server, entity);
+        this.inventory = new CraftInventory(entity);
+    }
+
+    @Override
+    public MinecartHopper getHandle() {
+        return (MinecartHopper)this.entity;
+    }
+
+    @Override
+    public Inventory getInventory() {
+        return this.inventory;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return this.getHandle().isEnabled();
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        this.getHandle().setEnabled(enabled);
+    }
+
+    @Override
+    public int getPickupCooldown() {
+        throw new UnsupportedOperationException("Hopper minecarts don't have cooldowns");
+    }
+
+    @Override
+    public void setPickupCooldown(int cooldown) {
+        throw new UnsupportedOperationException("Hopper minecarts don't have cooldowns");
+    }
+}
+

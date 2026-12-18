@@ -1,0 +1,109 @@
+package io.papermc.paper.util.sanitizer;
+
+import io.papermc.paper.configuration.GlobalConfiguration;
+import io.papermc.paper.util.SafeAutoClosable;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.component.ItemContainerContents;
+import org.checkerframework.checker.nullness.qual.NonNull;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
+
+public final class OversizedItemComponentSanitizer {
+   public static final StreamCodec<RegistryFriendlyByteBuf, ChargedProjectiles> CHARGED_PROJECTILES = codec(
+      ChargedProjectiles.STREAM_CODEC, OversizedItemComponentSanitizer::sanitizeChargedProjectiles
+   );
+   public static final StreamCodec<RegistryFriendlyByteBuf, ItemContainerContents> CONTAINER = codec(
+      ItemContainerContents.STREAM_CODEC, OversizedItemComponentSanitizer::sanitizeItemContainerContents
+   );
+   public static final StreamCodec<RegistryFriendlyByteBuf, BundleContents> BUNDLE_CONTENTS = new StreamCodec<RegistryFriendlyByteBuf, BundleContents>() {
+      public BundleContents decode(RegistryFriendlyByteBuf buffer) {
+         return BundleContents.STREAM_CODEC.decode(buffer);
+      }
+
+      public void encode(RegistryFriendlyByteBuf buffer, BundleContents value) {
+         if (!ItemObfuscationSession.currentSession().obfuscationLevel().obfuscateOversized()) {
+            BundleContents.STREAM_CODEC.encode(buffer, value);
+         } else {
+            try (SafeAutoClosable ignored = ItemObfuscationSession.withContext(c -> c.level(ItemObfuscationSession.ObfuscationLevel.OVERSIZED))) {
+               BundleContents.STREAM_CODEC.encode(buffer, OversizedItemComponentSanitizer.sanitizeBundleContents(value));
+            }
+         }
+      }
+   };
+
+   private static <B, A> StreamCodec<B, A> codec(StreamCodec<B, A> delegate, UnaryOperator<A> sanitizer) {
+      return new OversizedItemComponentSanitizer.DataSanitizationCodec<>(delegate, sanitizer);
+   }
+
+   private static ChargedProjectiles sanitizeChargedProjectiles(ChargedProjectiles projectiles) {
+      if (projectiles.isEmpty()) {
+         return projectiles;
+      } else {
+         return GlobalConfiguration.get().unsupportedSettings.oversizedItemComponentSanitizer.dontSanitize().contains(DataComponents.CHARGED_PROJECTILES)
+            ? projectiles
+            : ChargedProjectiles.of(List.of(new ItemStack(projectiles.contains(Items.FIREWORK_ROCKET) ? Items.FIREWORK_ROCKET : Items.ARROW)));
+      }
+   }
+
+   private static ItemContainerContents sanitizeItemContainerContents(ItemContainerContents contents) {
+      return GlobalConfiguration.get().unsupportedSettings.oversizedItemComponentSanitizer.dontSanitize().contains(DataComponents.CONTAINER)
+         ? contents
+         : ItemContainerContents.EMPTY;
+   }
+
+   private static BundleContents sanitizeBundleContents(BundleContents contents) {
+      if (contents.isEmpty()) {
+         return contents;
+      }
+
+      if (GlobalConfiguration.get().unsupportedSettings.oversizedItemComponentSanitizer.dontSanitize().contains(DataComponents.BUNDLE_CONTENTS)) {
+         return contents;
+      }
+
+      int sizeUsed = Mth.mulAndTruncate(contents.weight(), 64);
+      if (sizeUsed <= 64) {
+         return new BundleContents(List.of(new ItemStack(Items.PAPER, Math.max(1, sizeUsed))));
+      }
+
+      List<ItemStack> sanitizedRepresentation = new ObjectArrayList<>(sizeUsed / 64 + 1);
+
+      while (sizeUsed > 0) {
+         int stackCount = Math.min(64, sizeUsed);
+         sanitizedRepresentation.add(new ItemStack(Items.PAPER, stackCount));
+         sizeUsed -= stackCount;
+      }
+
+      return new BundleContents(sanitizedRepresentation);
+   }
+
+   @ConfigSerializable
+   public record AssetOversizedItemComponentSanitizerConfiguration(Set<DataComponentType<?>> dontSanitize) {
+   }
+
+   private record DataSanitizationCodec<B, A>(StreamCodec<B, A> delegate, UnaryOperator<A> sanitizer) implements StreamCodec<B, A> {
+      @Override
+      public @NonNull A decode(@NonNull B buf) {
+         return this.delegate.decode(buf);
+      }
+
+      @Override
+      public void encode(@NonNull B buf, @NonNull A value) {
+         if (!ItemObfuscationSession.currentSession().obfuscationLevel().obfuscateOversized()) {
+            this.delegate.encode(buf, value);
+         } else {
+            this.delegate.encode(buf, this.sanitizer.apply(value));
+         }
+      }
+   }
+}

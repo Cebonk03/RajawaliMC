@@ -1,0 +1,98 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package org.bukkit.help;
+
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+import java.util.Iterator;
+import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.command.CommandSender;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
+import java.util.Collection;
+
+public class IndexHelpTopic extends HelpTopic
+{
+    protected String permission;
+    protected String preamble;
+    protected Collection<HelpTopic> allTopics;
+    
+    public IndexHelpTopic(@NotNull final String name, @Nullable final String shortText, @Nullable final String permission, @NotNull final Collection<HelpTopic> topics) {
+        this(name, shortText, permission, topics, null);
+    }
+    
+    public IndexHelpTopic(@NotNull final String name, @Nullable final String shortText, @Nullable final String permission, @NotNull final Collection<HelpTopic> topics, @Nullable final String preamble) {
+        this.name = name;
+        this.shortText = ((shortText == null) ? "" : shortText);
+        this.permission = permission;
+        this.preamble = ((preamble == null) ? "" : preamble);
+        this.setTopicsCollection(topics);
+    }
+    
+    protected void setTopicsCollection(@NotNull final Collection<HelpTopic> topics) {
+        this.allTopics = topics;
+    }
+    
+    @Override
+    public boolean canSee(@NotNull final CommandSender sender) {
+        if (sender instanceof ConsoleCommandSender) {
+            return true;
+        }
+        if (this.permission != null && !sender.hasPermission(this.permission)) {
+            return false;
+        }
+        for (final HelpTopic topic : this.allTopics) {
+            if (topic.canSee(sender)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    @Override
+    public void amendCanSee(@Nullable final String amendedPermission) {
+        this.permission = amendedPermission;
+    }
+    
+    @NotNull
+    @Override
+    public String getFullText(@NotNull final CommandSender sender) {
+        final StringBuilder sb = new StringBuilder();
+        if (this.preamble != null) {
+            sb.append(this.buildPreamble(sender));
+            sb.append("\n");
+        }
+        for (final HelpTopic topic : this.allTopics) {
+            if (topic.canSee(sender)) {
+                final String lineStr = this.buildIndexLine(sender, topic).replace("\n", ". ");
+                if (sender instanceof Player && lineStr.length() > 55) {
+                    sb.append(lineStr, 0, 52);
+                    sb.append("...");
+                }
+                else {
+                    sb.append(lineStr);
+                }
+                sb.append("\n");
+            }
+        }
+        return sb.toString();
+    }
+    
+    @NotNull
+    protected String buildPreamble(@NotNull final CommandSender sender) {
+        return String.valueOf(ChatColor.GRAY) + this.preamble;
+    }
+    
+    @NotNull
+    protected String buildIndexLine(@NotNull final CommandSender sender, @NotNull final HelpTopic topic) {
+        final StringBuilder line = new StringBuilder();
+        line.append(ChatColor.GOLD);
+        line.append(topic.getName());
+        line.append(": ");
+        line.append(ChatColor.WHITE);
+        line.append(topic.getShortText());
+        return line.toString();
+    }
+}

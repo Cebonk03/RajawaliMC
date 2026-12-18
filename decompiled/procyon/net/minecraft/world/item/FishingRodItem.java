@@ -1,0 +1,63 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.world.item;
+
+import net.minecraft.stats.Stat;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.projectile.Projectile;
+import org.bukkit.event.Event;
+import org.bukkit.event.player.PlayerFishEvent;
+import org.bukkit.craftbukkit.CraftEquipmentSlot;
+import org.bukkit.entity.FishHook;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+
+public class FishingRodItem extends Item
+{
+    public FishingRodItem(final Properties properties) {
+        super(properties);
+    }
+    
+    @Override
+    public InteractionResult use(final Level level, final Player player, final InteractionHand hand) {
+        final ItemStack itemInHand = player.getItemInHand(hand);
+        if (player.fishing != null) {
+            if (!level.isClientSide()) {
+                final int i = player.fishing.retrieve(itemInHand, hand);
+                itemInHand.hurtAndBreak(i, player, hand.asEquipmentSlot());
+            }
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.NEUTRAL, 1.0f, 0.4f / (level.getRandom().nextFloat() * 0.4f + 0.8f));
+            itemInHand.causeUseVibration(player, GameEvent.ITEM_INTERACT_FINISH);
+        }
+        else {
+            if (level instanceof final ServerLevel serverLevel) {
+                final int i2 = (int)(EnchantmentHelper.getFishingTimeReduction(serverLevel, itemInHand, player) * 20.0f);
+                final int fishingLuckBonus = EnchantmentHelper.getFishingLuckBonus(serverLevel, itemInHand, player);
+                final FishingHook fishingHook = new FishingHook(player, level, fishingLuckBonus, i2);
+                final PlayerFishEvent playerFishEvent = new PlayerFishEvent((org.bukkit.entity.Player)player.getBukkitEntity(), null, (FishHook)fishingHook.getBukkitEntity(), CraftEquipmentSlot.getHand(hand), PlayerFishEvent.State.FISHING);
+                level.getCraftServer().getPluginManager().callEvent(playerFishEvent);
+                if (playerFishEvent.isCancelled()) {
+                    player.fishing = null;
+                    return InteractionResult.PASS;
+                }
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FISHING_BOBBER_THROW, SoundSource.NEUTRAL, 0.5f, 0.4f / (level.getRandom().nextFloat() * 0.4f + 0.8f));
+                Projectile.spawnProjectile(fishingHook, serverLevel, itemInHand);
+            }
+            player.awardStat(Stats.ITEM_USED.get(this));
+            itemInHand.causeUseVibration(player, GameEvent.ITEM_INTERACT_START);
+        }
+        return InteractionResult.SUCCESS;
+    }
+}

@@ -1,0 +1,24 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.network;
+
+public enum ConnectionProtocol
+{
+    HANDSHAKING("handshake"), 
+    PLAY("play"), 
+    STATUS("status"), 
+    LOGIN("login"), 
+    CONFIGURATION("configuration");
+    
+    private final String id;
+    
+    private ConnectionProtocol(final String id) {
+        this.id = id;
+    }
+    
+    public String id() {
+        return this.id;
+    }
+}

@@ -1,0 +1,26 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.entity.vehicle.boat;
+
+import java.util.function.Supplier;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
+
+public class Boat
+extends AbstractBoat {
+    private static transient /* synthetic */ String PllpTsZPwx = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public Boat(EntityType<? extends Boat> type, Level level, Supplier<Item> dropItem) {
+        super(type, level, dropItem);
+    }
+
+    @Override
+    protected double rideHeight(EntityDimensions dimensions) {
+        return dimensions.height() / 3.0f;
+    }
+}
+

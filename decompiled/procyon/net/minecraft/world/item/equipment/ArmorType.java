@@ -1,0 +1,50 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.world.item.equipment;
+
+import net.minecraft.world.entity.EquipmentSlot;
+import com.mojang.serialization.Codec;
+import net.minecraft.util.StringRepresentable;
+
+public enum ArmorType implements StringRepresentable
+{
+    HELMET(EquipmentSlot.HEAD, 11, "helmet"), 
+    CHESTPLATE(EquipmentSlot.CHEST, 16, "chestplate"), 
+    LEGGINGS(EquipmentSlot.LEGS, 15, "leggings"), 
+    BOOTS(EquipmentSlot.FEET, 13, "boots"), 
+    BODY(EquipmentSlot.BODY, 16, "body");
+    
+    public static final Codec<ArmorType> CODEC;
+    private final EquipmentSlot slot;
+    private final String name;
+    private final int unitDurability;
+    
+    private ArmorType(final EquipmentSlot slot, final int unitDurability, final String name) {
+        this.slot = slot;
+        this.name = name;
+        this.unitDurability = unitDurability;
+    }
+    
+    public int getDurability(final int durabilityMultiplier) {
+        return this.unitDurability * durabilityMultiplier;
+    }
+    
+    public EquipmentSlot getSlot() {
+        return this.slot;
+    }
+    
+    public String getName() {
+        return this.name;
+    }
+    
+    @Override
+    public String getSerializedName() {
+        return this.name;
+    }
+    
+    static {
+        CODEC = StringRepresentable.fromValues(ArmorType::values);
+    }
+}

@@ -1,0 +1,330 @@
+package net.minecraft.world.entity;
+
+import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.event.entity.EntityToggleSitEvent;
+import io.papermc.paper.event.entity.TameableDeathMessageEvent;
+import java.util.Optional;
+import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.ai.goal.PanicGoal;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.scores.PlayerTeam;
+import org.bukkit.Location;
+import org.bukkit.craftbukkit.event.CraftEventFactory;
+import org.bukkit.entity.Tameable;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.jspecify.annotations.Nullable;
+
+public abstract class TamableAnimal extends Animal implements OwnableEntity {
+   public static final int TELEPORT_WHEN_DISTANCE_IS_SQ = 144;
+   private static final int MIN_HORIZONTAL_DISTANCE_FROM_TARGET_AFTER_TELEPORTING = 2;
+   private static final int MAX_HORIZONTAL_DISTANCE_FROM_TARGET_AFTER_TELEPORTING = 3;
+   private static final int MAX_VERTICAL_DISTANCE_FROM_TARGET_AFTER_TELEPORTING = 1;
+   private static final boolean DEFAULT_ORDERED_TO_SIT = false;
+   public static final EntityDataAccessor<Byte> DATA_FLAGS_ID = SynchedEntityData.defineId(TamableAnimal.class, EntityDataSerializers.BYTE);
+   public static final EntityDataAccessor<Optional<EntityReference<LivingEntity>>> DATA_OWNERUUID_ID = SynchedEntityData.defineId(
+      TamableAnimal.class, EntityDataSerializers.OPTIONAL_LIVING_ENTITY_REFERENCE
+   );
+   private boolean orderedToSit = false;
+
+   protected TamableAnimal(EntityType<? extends TamableAnimal> type, Level level) {
+      super(type, level);
+   }
+
+   @Override
+   protected void defineSynchedData(SynchedEntityData.Builder builder) {
+      super.defineSynchedData(builder);
+      builder.define(DATA_FLAGS_ID, (byte)0);
+      builder.define(DATA_OWNERUUID_ID, Optional.empty());
+   }
+
+   @Override
+   protected void addAdditionalSaveData(ValueOutput output) {
+      super.addAdditionalSaveData(output);
+      EntityReference<LivingEntity> ownerReference = this.getOwnerReference();
+      EntityReference.store(ownerReference, output, "Owner");
+      output.putBoolean("Sitting", this.orderedToSit);
+   }
+
+   @Override
+   protected void readAdditionalSaveData(ValueInput input) {
+      super.readAdditionalSaveData(input);
+      EntityReference<LivingEntity> withOldOwnerConversion = EntityReference.readWithOldOwnerConversion(input, "Owner", this.level());
+      if (withOldOwnerConversion != null) {
+         try {
+            super.entityData.set(DATA_OWNERUUID_ID, Optional.of(withOldOwnerConversion));
+            this.setTame(true, false);
+         } catch (Throwable var4) {
+            this.setTame(false, true);
+         }
+      } else {
+         super.entityData.set(DATA_OWNERUUID_ID, Optional.empty());
+         this.setTame(false, true);
+      }
+
+      this.orderedToSit = input.getBooleanOr("Sitting", false);
+      this.setInSittingPose(this.orderedToSit, false);
+   }
+
+   @Override
+   public boolean canBeLeashed() {
+      return true;
+   }
+
+   protected void spawnTamingParticles(boolean tamed) {
+      ParticleOptions particleOptions = ParticleTypes.HEART;
+      if (!tamed) {
+         particleOptions = ParticleTypes.SMOKE;
+      }
+
+      for (int i = 0; i < 7; i++) {
+         double d = super.random.nextGaussian() * 0.02;
+         double d1 = super.random.nextGaussian() * 0.02;
+         double d2 = super.random.nextGaussian() * 0.02;
+         this.level().addParticle(particleOptions, this.getRandomX(1.0), this.getRandomY() + 0.5, this.getRandomZ(1.0), d, d1, d2);
+      }
+   }
+
+   @Override
+   public void handleEntityEvent(byte id) {
+      if (id == 7) {
+         this.spawnTamingParticles(true);
+      } else if (id == 6) {
+         this.spawnTamingParticles(false);
+      } else {
+         super.handleEntityEvent(id);
+      }
+   }
+
+   public boolean isTame() {
+      return (super.entityData.get(DATA_FLAGS_ID) & 4) != 0;
+   }
+
+   public void setTame(boolean tame, boolean applyTamingSideEffects) {
+      byte b = super.entityData.get(DATA_FLAGS_ID);
+      if (tame) {
+         super.entityData.set(DATA_FLAGS_ID, (byte)(b | 4));
+      } else {
+         super.entityData.set(DATA_FLAGS_ID, (byte)(b & -5));
+      }
+
+      if (applyTamingSideEffects) {
+         this.applyTamingSideEffects();
+      }
+   }
+
+   protected void applyTamingSideEffects() {
+   }
+
+   public boolean isInSittingPose() {
+      return (super.entityData.get(DATA_FLAGS_ID) & 1) != 0;
+   }
+
+   public void setInSittingPose(boolean sitting) {
+      this.setInSittingPose(sitting, true);
+   }
+
+   public void setInSittingPose(boolean sitting, boolean callEvent) {
+      if (!callEvent || new EntityToggleSitEvent(this.getBukkitEntity(), sitting).callEvent()) {
+         byte b = super.entityData.get(DATA_FLAGS_ID);
+         if (sitting) {
+            super.entityData.set(DATA_FLAGS_ID, (byte)(b | 1));
+         } else {
+            super.entityData.set(DATA_FLAGS_ID, (byte)(b & -2));
+         }
+      }
+   }
+
+   @Override
+   public @Nullable EntityReference<LivingEntity> getOwnerReference() {
+      return super.entityData.get(DATA_OWNERUUID_ID).orElse(null);
+   }
+
+   public void setOwner(@Nullable LivingEntity owner) {
+      super.entityData.set(DATA_OWNERUUID_ID, Optional.ofNullable(owner).map(EntityReference::of));
+   }
+
+   public void setOwnerReference(@Nullable EntityReference<LivingEntity> owner) {
+      super.entityData.set(DATA_OWNERUUID_ID, Optional.ofNullable(owner));
+   }
+
+   public void tame(Player player) {
+      this.setTame(true, true);
+      this.setOwner(player);
+      if (player instanceof ServerPlayer serverPlayer) {
+         CriteriaTriggers.TAME_ANIMAL.trigger(serverPlayer, this);
+      }
+   }
+
+   @Override
+   public boolean canAttack(LivingEntity target) {
+      return !this.isOwnedBy(target) && super.canAttack(target);
+   }
+
+   public boolean isOwnedBy(LivingEntity entity) {
+      return entity == this.getOwner();
+   }
+
+   public boolean wantsToAttack(LivingEntity target, LivingEntity owner) {
+      return true;
+   }
+
+   @Override
+   public @Nullable PlayerTeam getTeam() {
+      PlayerTeam playerTeam = super.getTeam();
+      if (playerTeam != null) {
+         return playerTeam;
+      }
+
+      if (this.isTame()) {
+         LivingEntity rootOwner = this.getRootOwner();
+         if (rootOwner != null) {
+            return rootOwner.getTeam();
+         }
+      }
+
+      return null;
+   }
+
+   @Override
+   protected boolean considersEntityAsAlly(Entity entity) {
+      if (this.isTame()) {
+         LivingEntity rootOwner = this.getRootOwner();
+         if (entity == rootOwner) {
+            return true;
+         }
+
+         if (rootOwner != null) {
+            return rootOwner.considersEntityAsAlly(entity);
+         }
+      }
+
+      return super.considersEntityAsAlly(entity);
+   }
+
+   @Override
+   public void die(DamageSource damageSource) {
+      if (this.level() instanceof ServerLevel serverLevel
+         && serverLevel.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES)
+         && this.getOwner() instanceof ServerPlayer serverPlayer) {
+         TameableDeathMessageEvent event = new TameableDeathMessageEvent(
+            (Tameable)this.getBukkitEntity(), PaperAdventure.asAdventure(this.getCombatTracker().getDeathMessage())
+         );
+         if (event.callEvent()) {
+            serverPlayer.sendSystemMessage(PaperAdventure.asVanilla(event.deathMessage()));
+         }
+      }
+
+      super.die(damageSource);
+   }
+
+   public boolean isOrderedToSit() {
+      return this.orderedToSit;
+   }
+
+   public void setOrderedToSit(boolean orderedToSit) {
+      this.orderedToSit = orderedToSit;
+   }
+
+   public void tryToTeleportToOwner() {
+      LivingEntity owner = this.getOwner();
+      if (owner != null) {
+         this.teleportToAroundBlockPos(owner.blockPosition());
+      }
+   }
+
+   public boolean shouldTryTeleportToOwner() {
+      LivingEntity owner = this.getOwner();
+      return owner != null && this.distanceToSqr(this.getOwner()) >= 144.0;
+   }
+
+   private void teleportToAroundBlockPos(BlockPos pos) {
+      for (int i = 0; i < 10; i++) {
+         int randomInt = super.random.nextIntBetweenInclusive(-3, 3);
+         int randomInt1 = super.random.nextIntBetweenInclusive(-3, 3);
+         if (Math.abs(randomInt) >= 2 || Math.abs(randomInt1) >= 2) {
+            int randomInt2 = super.random.nextIntBetweenInclusive(-1, 1);
+            if (this.maybeTeleportTo(pos.getX() + randomInt, pos.getY() + randomInt2, pos.getZ() + randomInt1)) {
+               return;
+            }
+         }
+      }
+   }
+
+   private boolean maybeTeleportTo(int x, int y, int z) {
+      if (!this.canTeleportTo(new BlockPos(x, y, z))) {
+         return false;
+      } else {
+         EntityTeleportEvent event = CraftEventFactory.callEntityTeleportEvent(this, x + 0.5, y, z + 0.5);
+         if (!event.isCancelled() && event.getTo() != null) {
+            Location to = event.getTo();
+            this.snapTo(to.getX(), to.getY(), to.getZ(), to.getYaw(), to.getPitch());
+            super.navigation.stop();
+            return true;
+         } else {
+            return false;
+         }
+      }
+   }
+
+   private boolean canTeleportTo(BlockPos pos) {
+      PathType pathTypeStatic = WalkNodeEvaluator.getPathTypeStatic(this, pos);
+      if (pathTypeStatic != PathType.WALKABLE) {
+         return false;
+      }
+
+      BlockState blockState = this.level().getBlockState(pos.below());
+      if (!this.canFlyToOwner() && blockState.getBlock() instanceof LeavesBlock) {
+         return false;
+      }
+
+      BlockPos blockPos = pos.subtract(this.blockPosition());
+      return this.level().noCollision(this, this.getBoundingBox().move(blockPos));
+   }
+
+   public final boolean unableToMoveToOwner() {
+      return this.isOrderedToSit() || this.isPassenger() || this.mayBeLeashed() || this.getOwner() != null && this.getOwner().isSpectator();
+   }
+
+   protected boolean canFlyToOwner() {
+      return false;
+   }
+
+   public class TamableAnimalPanicGoal extends PanicGoal {
+      public TamableAnimalPanicGoal(final double speedModifier, final TagKey<DamageType> panicCausingDamageTypes) {
+         super(TamableAnimal.this, speedModifier, panicCausingDamageTypes);
+      }
+
+      public TamableAnimalPanicGoal(final double speedModifier) {
+         super(TamableAnimal.this, speedModifier);
+      }
+
+      @Override
+      public void tick() {
+         if (!TamableAnimal.this.unableToMoveToOwner() && TamableAnimal.this.shouldTryTeleportToOwner()) {
+            TamableAnimal.this.tryToTeleportToOwner();
+         }
+
+         super.tick();
+      }
+   }
+}

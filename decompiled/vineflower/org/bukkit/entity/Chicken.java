@@ -1,0 +1,32 @@
+package org.bukkit.entity;
+
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import org.bukkit.Keyed;
+import org.bukkit.NamespacedKey;
+import org.jspecify.annotations.NullMarked;
+
+@NullMarked
+public interface Chicken extends Animals {
+   Chicken.Variant getVariant();
+
+   void setVariant(Chicken.Variant var1);
+
+   boolean isChickenJockey();
+
+   void setIsChickenJockey(boolean var1);
+
+   int getEggLayTime();
+
+   void setEggLayTime(int var1);
+
+   interface Variant extends Keyed {
+      Chicken.Variant COLD = getVariant("cold");
+      Chicken.Variant TEMPERATE = getVariant("temperate");
+      Chicken.Variant WARM = getVariant("warm");
+
+      private static Chicken.Variant getVariant(String key) {
+         return RegistryAccess.registryAccess().getRegistry(RegistryKey.CHICKEN_VARIANT).getOrThrow(NamespacedKey.minecraft(key));
+      }
+   }
+}

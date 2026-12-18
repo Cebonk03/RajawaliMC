@@ -1,0 +1,52 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.level.storage.loot.functions;
+
+import com.google.common.annotations.VisibleForTesting;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.functions.ListOperation;
+import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunctions;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+
+public class SetWrittenBookPagesFunction
+extends LootItemConditionalFunction {
+    public static final MapCodec<SetWrittenBookPagesFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> SetWrittenBookPagesFunction.commonFields(instance).and(instance.group(((MapCodec)WrittenBookContent.PAGES_CODEC.fieldOf("pages")).forGetter(setWrittenBookPagesFunction -> setWrittenBookPagesFunction.pages), ListOperation.UNLIMITED_CODEC.forGetter(setWrittenBookPagesFunction -> setWrittenBookPagesFunction.pageOperation))).apply((Applicative<SetWrittenBookPagesFunction, ?>)instance, SetWrittenBookPagesFunction::new));
+    private final List<Filterable<Component>> pages;
+    private final ListOperation pageOperation;
+    private static transient /* synthetic */ String BxmIlElumf = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    protected SetWrittenBookPagesFunction(List<LootItemCondition> predicates, List<Filterable<Component>> pages, ListOperation pageOperation) {
+        super(predicates);
+        this.pages = pages;
+        this.pageOperation = pageOperation;
+    }
+
+    @Override
+    protected ItemStack run(ItemStack stack, LootContext context) {
+        stack.update(DataComponents.WRITTEN_BOOK_CONTENT, WrittenBookContent.EMPTY, this::apply);
+        return stack;
+    }
+
+    @VisibleForTesting
+    public WrittenBookContent apply(WrittenBookContent writtenBookContent) {
+        List<Filterable<Component>> list = this.pageOperation.apply(writtenBookContent.pages(), this.pages);
+        return writtenBookContent.withReplacedPages((List)list);
+    }
+
+    public LootItemFunctionType<SetWrittenBookPagesFunction> getType() {
+        return LootItemFunctions.SET_WRITTEN_BOOK_PAGES;
+    }
+}
+

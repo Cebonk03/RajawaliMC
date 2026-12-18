@@ -1,0 +1,14 @@
+package net.minecraft.world.item.crafting;
+
+import java.util.function.Function;
+
+// $VF: synthetic class
+final class ShapedRecipe$$Lambda implements Function {
+   private ShapedRecipe$$Lambda() {
+   }
+
+   @Override
+   public Object apply(Object var1) {
+      return ((Ingredient)var1).display();
+   }
+}

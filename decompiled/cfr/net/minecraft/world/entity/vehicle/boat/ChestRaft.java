@@ -1,0 +1,26 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.entity.vehicle.boat;
+
+import java.util.function.Supplier;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.vehicle.boat.AbstractChestBoat;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
+
+public class ChestRaft
+extends AbstractChestBoat {
+    private static transient /* synthetic */ String BidgDBxCIW = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public ChestRaft(EntityType<? extends ChestRaft> type, Level level, Supplier<Item> dropItem) {
+        super((EntityType<? extends AbstractChestBoat>)type, level, dropItem);
+    }
+
+    @Override
+    protected double rideHeight(EntityDimensions dimensions) {
+        return dimensions.height() * 0.8888889f;
+    }
+}
+

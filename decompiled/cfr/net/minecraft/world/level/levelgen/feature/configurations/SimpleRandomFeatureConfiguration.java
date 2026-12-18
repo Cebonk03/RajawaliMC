@@ -1,0 +1,30 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.level.levelgen.feature.configurations;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import java.util.stream.Stream;
+import net.minecraft.core.HolderSet;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+
+public class SimpleRandomFeatureConfiguration
+implements FeatureConfiguration {
+    public static final Codec<SimpleRandomFeatureConfiguration> CODEC = ((MapCodec)ExtraCodecs.nonEmptyHolderSet(PlacedFeature.LIST_CODEC).fieldOf("features")).xmap(SimpleRandomFeatureConfiguration::new, config -> config.features).codec();
+    public final HolderSet<PlacedFeature> features;
+    private static transient /* synthetic */ String vbQQwxnUzl = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public SimpleRandomFeatureConfiguration(HolderSet<PlacedFeature> features) {
+        this.features = features;
+    }
+
+    @Override
+    public Stream<ConfiguredFeature<?, ?>> getFeatures() {
+        return this.features.stream().flatMap(holder -> ((PlacedFeature)holder.value()).getFeatures());
+    }
+}
+

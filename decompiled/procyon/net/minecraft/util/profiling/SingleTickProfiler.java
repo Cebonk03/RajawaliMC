@@ -1,0 +1,59 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package net.minecraft.util.profiling;
+
+import com.mojang.logging.LogUtils;
+import net.minecraft.SharedConstants;
+import net.minecraft.util.Util;
+import java.io.File;
+import java.util.function.LongSupplier;
+import org.slf4j.Logger;
+
+public class SingleTickProfiler
+{
+    private static final Logger LOGGER;
+    private final LongSupplier realTime;
+    private final long saveThreshold;
+    private int tick;
+    private final File location;
+    private ProfileCollector profiler;
+    
+    public SingleTickProfiler(final LongSupplier realTime, final String location, final long saveThreshold) {
+        this.profiler = InactiveProfiler.INSTANCE;
+        this.realTime = realTime;
+        this.location = new File("debug", location);
+        this.saveThreshold = saveThreshold;
+    }
+    
+    public ProfilerFiller startTick() {
+        this.profiler = new ActiveProfiler(this.realTime, () -> this.tick, () -> true);
+        ++this.tick;
+        return this.profiler;
+    }
+    
+    public void endTick() {
+        if (this.profiler != InactiveProfiler.INSTANCE) {
+            final ProfileResults results = this.profiler.getResults();
+            this.profiler = InactiveProfiler.INSTANCE;
+            if (results.getNanoDuration() >= this.saveThreshold) {
+                final File file = new File(this.location, "tick-results-" + Util.getFilenameFormattedDateTime() + ".txt");
+                results.saveResults(file.toPath());
+                SingleTickProfiler.LOGGER.info("Recorded long tick -- wrote info to: {}", file.getAbsolutePath());
+            }
+        }
+    }
+    
+    public static SingleTickProfiler createTickProfiler(final String name) {
+        return SharedConstants.DEBUG_MONITOR_TICK_TIMES ? new SingleTickProfiler(Util.timeSource, name, SharedConstants.MAXIMUM_TICK_TIME_NANOS) : null;
+    }
+    
+    public static ProfilerFiller decorateFiller(final ProfilerFiller profiler, final SingleTickProfiler singleTickProfiler) {
+        return (singleTickProfiler != null) ? ProfilerFiller.combine(singleTickProfiler.startTick(), profiler) : profiler;
+    }
+    
+    static {
+        LOGGER = LogUtils.getLogger();
+    }
+}

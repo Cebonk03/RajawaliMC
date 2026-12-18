@@ -1,0 +1,252 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package io.papermc.paper.datacomponent;
+
+import io.papermc.paper.adventure.PaperAdventure;
+import io.papermc.paper.datacomponent.DataComponentAdapter;
+import io.papermc.paper.datacomponent.item.PaperAttackRange;
+import io.papermc.paper.datacomponent.item.PaperBannerPatternLayers;
+import io.papermc.paper.datacomponent.item.PaperBlockItemDataProperties;
+import io.papermc.paper.datacomponent.item.PaperBlocksAttacks;
+import io.papermc.paper.datacomponent.item.PaperBundleContents;
+import io.papermc.paper.datacomponent.item.PaperChargedProjectiles;
+import io.papermc.paper.datacomponent.item.PaperConsumable;
+import io.papermc.paper.datacomponent.item.PaperCustomModelData;
+import io.papermc.paper.datacomponent.item.PaperDamageResistant;
+import io.papermc.paper.datacomponent.item.PaperDeathProtection;
+import io.papermc.paper.datacomponent.item.PaperDyedItemColor;
+import io.papermc.paper.datacomponent.item.PaperEnchantable;
+import io.papermc.paper.datacomponent.item.PaperEquippable;
+import io.papermc.paper.datacomponent.item.PaperFireworks;
+import io.papermc.paper.datacomponent.item.PaperFoodProperties;
+import io.papermc.paper.datacomponent.item.PaperItemAdventurePredicate;
+import io.papermc.paper.datacomponent.item.PaperItemArmorTrim;
+import io.papermc.paper.datacomponent.item.PaperItemAttributeModifiers;
+import io.papermc.paper.datacomponent.item.PaperItemContainerContents;
+import io.papermc.paper.datacomponent.item.PaperItemEnchantments;
+import io.papermc.paper.datacomponent.item.PaperItemLore;
+import io.papermc.paper.datacomponent.item.PaperItemTool;
+import io.papermc.paper.datacomponent.item.PaperJukeboxPlayable;
+import io.papermc.paper.datacomponent.item.PaperKineticWeapon;
+import io.papermc.paper.datacomponent.item.PaperLodestoneTracker;
+import io.papermc.paper.datacomponent.item.PaperMapDecorations;
+import io.papermc.paper.datacomponent.item.PaperMapId;
+import io.papermc.paper.datacomponent.item.PaperMapItemColor;
+import io.papermc.paper.datacomponent.item.PaperOminousBottleAmplifier;
+import io.papermc.paper.datacomponent.item.PaperPiercingWeapon;
+import io.papermc.paper.datacomponent.item.PaperPotDecorations;
+import io.papermc.paper.datacomponent.item.PaperPotionContents;
+import io.papermc.paper.datacomponent.item.PaperRepairable;
+import io.papermc.paper.datacomponent.item.PaperResolvableProfile;
+import io.papermc.paper.datacomponent.item.PaperSeededContainerLoot;
+import io.papermc.paper.datacomponent.item.PaperSuspiciousStewEffects;
+import io.papermc.paper.datacomponent.item.PaperSwingAnimation;
+import io.papermc.paper.datacomponent.item.PaperTooltipDisplay;
+import io.papermc.paper.datacomponent.item.PaperUseCooldown;
+import io.papermc.paper.datacomponent.item.PaperUseEffects;
+import io.papermc.paper.datacomponent.item.PaperUseRemainder;
+import io.papermc.paper.datacomponent.item.PaperWeapon;
+import io.papermc.paper.datacomponent.item.PaperWritableBookContent;
+import io.papermc.paper.datacomponent.item.PaperWrittenBookContent;
+import io.papermc.paper.item.MapPostProcessing;
+import io.papermc.paper.registry.PaperRegistries;
+import io.papermc.paper.util.MCUtil;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Unit;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.chicken.ChickenVariant;
+import net.minecraft.world.entity.animal.cow.MushroomCow;
+import net.minecraft.world.entity.animal.equine.Llama;
+import net.minecraft.world.entity.animal.equine.Variant;
+import net.minecraft.world.entity.animal.fish.Salmon;
+import net.minecraft.world.entity.animal.fish.TropicalFish;
+import net.minecraft.world.entity.animal.fox.Fox;
+import net.minecraft.world.entity.animal.nautilus.ZombieNautilusVariant;
+import net.minecraft.world.entity.animal.parrot.Parrot;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.EitherHolder;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.component.InstrumentComponent;
+import net.minecraft.world.item.component.ProvidesTrimMaterial;
+import org.bukkit.craftbukkit.CraftArt;
+import org.bukkit.craftbukkit.CraftMusicInstrument;
+import org.bukkit.craftbukkit.CraftRegistry;
+import org.bukkit.craftbukkit.damage.CraftDamageType;
+import org.bukkit.craftbukkit.entity.CraftCat;
+import org.bukkit.craftbukkit.entity.CraftChicken;
+import org.bukkit.craftbukkit.entity.CraftCow;
+import org.bukkit.craftbukkit.entity.CraftFrog;
+import org.bukkit.craftbukkit.entity.CraftPig;
+import org.bukkit.craftbukkit.entity.CraftVillager;
+import org.bukkit.craftbukkit.entity.CraftWolf;
+import org.bukkit.craftbukkit.entity.CraftZombieNautilus;
+import org.bukkit.craftbukkit.inventory.CraftMetaFirework;
+import org.bukkit.craftbukkit.inventory.trim.CraftTrimMaterial;
+import org.bukkit.craftbukkit.util.Handleable;
+import org.bukkit.entity.Axolotl;
+import org.bukkit.entity.Fox;
+import org.bukkit.entity.Horse;
+import org.bukkit.entity.Llama;
+import org.bukkit.entity.MushroomCow;
+import org.bukkit.entity.Parrot;
+import org.bukkit.entity.Rabbit;
+import org.bukkit.entity.Salmon;
+import org.bukkit.entity.TropicalFish;
+import org.bukkit.inventory.ItemRarity;
+
+public final class DataComponentAdapters {
+    static final Function<Unit, Void> UNIT_TO_API_CONVERTER = $ -> {
+        throw new UnsupportedOperationException("Cannot convert the Unit type to an API value");
+    };
+    static final Function UNIMPLEMENTED_TO_API_CONVERTER = $ -> {
+        throw new UnsupportedOperationException("Cannot convert the an unimplemented type to an API value");
+    };
+    static final Map<ResourceKey<DataComponentType<?>>, DataComponentAdapter<?, ?>> ADAPTERS = new HashMap();
+    private static transient /* synthetic */ String rqKEkDXfkY = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public static void bootstrap() {
+        DataComponentAdapters.registerIdentity(DataComponents.MAX_STACK_SIZE);
+        DataComponentAdapters.registerIdentity(DataComponents.MAX_DAMAGE);
+        DataComponentAdapters.registerIdentity(DataComponents.DAMAGE);
+        DataComponentAdapters.registerUntyped(DataComponents.UNBREAKABLE);
+        DataComponentAdapters.register(DataComponents.USE_EFFECTS, PaperUseEffects::new);
+        DataComponentAdapters.registerIdentity(DataComponents.POTION_DURATION_SCALE);
+        DataComponentAdapters.register(DataComponents.CUSTOM_NAME, PaperAdventure::asAdventure, PaperAdventure::asVanilla);
+        DataComponentAdapters.registerIdentity(DataComponents.MINIMUM_ATTACK_CHARGE);
+        DataComponentAdapters.register(DataComponents.DAMAGE_TYPE, nms -> CraftDamageType.minecraftHolderToBukkit(nms.unwrap(CraftRegistry.getMinecraftRegistry()).orElseThrow()), api -> new EitherHolder<DamageType>(CraftDamageType.bukkitToMinecraftHolder(api)));
+        DataComponentAdapters.register(DataComponents.ITEM_NAME, PaperAdventure::asAdventure, PaperAdventure::asVanilla);
+        DataComponentAdapters.register(DataComponents.ITEM_MODEL, PaperAdventure::asAdventure, PaperAdventure::asVanilla);
+        DataComponentAdapters.register(DataComponents.LORE, PaperItemLore::new);
+        DataComponentAdapters.register(DataComponents.RARITY, nms -> ItemRarity.valueOf(nms.name()), api -> Rarity.valueOf(api.name()));
+        DataComponentAdapters.register(DataComponents.ENCHANTMENTS, PaperItemEnchantments::new);
+        DataComponentAdapters.register(DataComponents.CAN_PLACE_ON, PaperItemAdventurePredicate::new);
+        DataComponentAdapters.register(DataComponents.CAN_BREAK, PaperItemAdventurePredicate::new);
+        DataComponentAdapters.register(DataComponents.ATTRIBUTE_MODIFIERS, PaperItemAttributeModifiers::new);
+        DataComponentAdapters.register(DataComponents.CUSTOM_MODEL_DATA, PaperCustomModelData::new);
+        DataComponentAdapters.registerIdentity(DataComponents.REPAIR_COST);
+        DataComponentAdapters.registerIdentity(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        DataComponentAdapters.registerUntyped(DataComponents.INTANGIBLE_PROJECTILE);
+        DataComponentAdapters.register(DataComponents.FOOD, PaperFoodProperties::new);
+        DataComponentAdapters.register(DataComponents.CONSUMABLE, PaperConsumable::new);
+        DataComponentAdapters.register(DataComponents.USE_REMAINDER, PaperUseRemainder::new);
+        DataComponentAdapters.register(DataComponents.USE_COOLDOWN, PaperUseCooldown::new);
+        DataComponentAdapters.register(DataComponents.DAMAGE_RESISTANT, PaperDamageResistant::new);
+        DataComponentAdapters.register(DataComponents.TOOL, PaperItemTool::new);
+        DataComponentAdapters.register(DataComponents.ENCHANTABLE, PaperEnchantable::new);
+        DataComponentAdapters.register(DataComponents.EQUIPPABLE, PaperEquippable::new);
+        DataComponentAdapters.register(DataComponents.REPAIRABLE, PaperRepairable::new);
+        DataComponentAdapters.registerUntyped(DataComponents.GLIDER);
+        DataComponentAdapters.register(DataComponents.TOOLTIP_STYLE, PaperAdventure::asAdventure, PaperAdventure::asVanilla);
+        DataComponentAdapters.register(DataComponents.DEATH_PROTECTION, PaperDeathProtection::new);
+        DataComponentAdapters.register(DataComponents.STORED_ENCHANTMENTS, PaperItemEnchantments::new);
+        DataComponentAdapters.register(DataComponents.DYED_COLOR, PaperDyedItemColor::new);
+        DataComponentAdapters.register(DataComponents.MAP_COLOR, PaperMapItemColor::new);
+        DataComponentAdapters.register(DataComponents.MAP_ID, PaperMapId::new);
+        DataComponentAdapters.register(DataComponents.MAP_DECORATIONS, PaperMapDecorations::new);
+        DataComponentAdapters.register(DataComponents.MAP_POST_PROCESSING, nms -> MapPostProcessing.valueOf(nms.name()), api -> net.minecraft.world.item.component.MapPostProcessing.valueOf(api.name()));
+        DataComponentAdapters.register(DataComponents.CHARGED_PROJECTILES, PaperChargedProjectiles::new);
+        DataComponentAdapters.register(DataComponents.BUNDLE_CONTENTS, PaperBundleContents::new);
+        DataComponentAdapters.register(DataComponents.POTION_CONTENTS, PaperPotionContents::new);
+        DataComponentAdapters.register(DataComponents.SUSPICIOUS_STEW_EFFECTS, PaperSuspiciousStewEffects::new);
+        DataComponentAdapters.register(DataComponents.WRITTEN_BOOK_CONTENT, PaperWrittenBookContent::new);
+        DataComponentAdapters.register(DataComponents.WRITABLE_BOOK_CONTENT, PaperWritableBookContent::new);
+        DataComponentAdapters.register(DataComponents.TRIM, PaperItemArmorTrim::new);
+        DataComponentAdapters.register(DataComponents.INSTRUMENT, nms -> CraftMusicInstrument.minecraftHolderToBukkit(nms.instrument().unwrap(CraftRegistry.getMinecraftRegistry()).orElseThrow()), api -> new InstrumentComponent(CraftMusicInstrument.bukkitToMinecraftHolder(api)));
+        DataComponentAdapters.register(DataComponents.PROVIDES_TRIM_MATERIAL, nms -> CraftTrimMaterial.minecraftHolderToBukkit(nms.material().unwrap(CraftRegistry.getMinecraftRegistry()).orElseThrow()), api -> new ProvidesTrimMaterial(CraftTrimMaterial.bukkitToMinecraftHolder(api)));
+        DataComponentAdapters.register(DataComponents.OMINOUS_BOTTLE_AMPLIFIER, PaperOminousBottleAmplifier::new);
+        DataComponentAdapters.register(DataComponents.JUKEBOX_PLAYABLE, PaperJukeboxPlayable::new);
+        DataComponentAdapters.register(DataComponents.PROVIDES_BANNER_PATTERNS, PaperRegistries::fromNms, PaperRegistries::toNms);
+        DataComponentAdapters.register(DataComponents.RECIPES, nms -> MCUtil.transformUnmodifiable(nms, PaperAdventure::asAdventureKey), api -> MCUtil.transformUnmodifiable(api, key -> PaperAdventure.asVanilla(Registries.RECIPE, key)));
+        DataComponentAdapters.register(DataComponents.LODESTONE_TRACKER, PaperLodestoneTracker::new);
+        DataComponentAdapters.register(DataComponents.FIREWORK_EXPLOSION, CraftMetaFirework::getEffect, CraftMetaFirework::getExplosion);
+        DataComponentAdapters.register(DataComponents.FIREWORKS, PaperFireworks::new);
+        DataComponentAdapters.register(DataComponents.PROFILE, PaperResolvableProfile::new);
+        DataComponentAdapters.register(DataComponents.NOTE_BLOCK_SOUND, PaperAdventure::asAdventure, PaperAdventure::asVanilla);
+        DataComponentAdapters.register(DataComponents.BANNER_PATTERNS, PaperBannerPatternLayers::new);
+        DataComponentAdapters.register(DataComponents.BASE_COLOR, nms -> org.bukkit.DyeColor.getByWoolData((byte)nms.getId()), api -> DyeColor.byId(api.getWoolData()));
+        DataComponentAdapters.register(DataComponents.POT_DECORATIONS, PaperPotDecorations::new);
+        DataComponentAdapters.register(DataComponents.CONTAINER, PaperItemContainerContents::new);
+        DataComponentAdapters.register(DataComponents.BLOCK_STATE, PaperBlockItemDataProperties::new);
+        DataComponentAdapters.register(DataComponents.CONTAINER_LOOT, PaperSeededContainerLoot::new);
+        DataComponentAdapters.register(DataComponents.BREAK_SOUND, nms -> PaperAdventure.asAdventure(((SoundEvent)nms.value()).location()), PaperAdventure::resolveSound);
+        DataComponentAdapters.register(DataComponents.TOOLTIP_DISPLAY, PaperTooltipDisplay::new);
+        DataComponentAdapters.register(DataComponents.WEAPON, PaperWeapon::new);
+        DataComponentAdapters.register(DataComponents.BLOCKS_ATTACKS, PaperBlocksAttacks::new);
+        DataComponentAdapters.register(DataComponents.PIERCING_WEAPON, PaperPiercingWeapon::new);
+        DataComponentAdapters.register(DataComponents.KINETIC_WEAPON, PaperKineticWeapon::new);
+        DataComponentAdapters.register(DataComponents.ATTACK_RANGE, PaperAttackRange::new);
+        DataComponentAdapters.register(DataComponents.SWING_ANIMATION, PaperSwingAnimation::new);
+        DataComponentAdapters.register(DataComponents.VILLAGER_VARIANT, CraftVillager.CraftType::minecraftHolderToBukkit, CraftVillager.CraftType::bukkitToMinecraftHolder);
+        DataComponentAdapters.register(DataComponents.WOLF_VARIANT, CraftWolf.CraftVariant::minecraftHolderToBukkit, CraftWolf.CraftVariant::bukkitToMinecraftHolder);
+        DataComponentAdapters.register(DataComponents.WOLF_COLLAR, nms -> org.bukkit.DyeColor.getByWoolData((byte)nms.getId()), api -> DyeColor.byId(api.getWoolData()));
+        DataComponentAdapters.register(DataComponents.WOLF_SOUND_VARIANT, CraftWolf.CraftSoundVariant::minecraftHolderToBukkit, CraftWolf.CraftSoundVariant::bukkitToMinecraftHolder);
+        DataComponentAdapters.register(DataComponents.FOX_VARIANT, nms -> Fox.Type.values()[nms.ordinal()], api -> Fox.Variant.byId(api.ordinal()));
+        DataComponentAdapters.register(DataComponents.SALMON_SIZE, nms -> Salmon.Variant.values()[nms.ordinal()], api -> Salmon.Variant.values()[api.ordinal()]);
+        DataComponentAdapters.register(DataComponents.PARROT_VARIANT, nms -> Parrot.Variant.values()[nms.ordinal()], api -> Parrot.Variant.byId(api.ordinal()));
+        DataComponentAdapters.register(DataComponents.TROPICAL_FISH_PATTERN, nms -> TropicalFish.Pattern.values()[nms.ordinal()], api -> TropicalFish.Pattern.values()[api.ordinal()]);
+        DataComponentAdapters.register(DataComponents.TROPICAL_FISH_BASE_COLOR, nms -> org.bukkit.DyeColor.getByWoolData((byte)nms.getId()), api -> DyeColor.byId(api.getWoolData()));
+        DataComponentAdapters.register(DataComponents.TROPICAL_FISH_PATTERN_COLOR, nms -> org.bukkit.DyeColor.getByWoolData((byte)nms.getId()), api -> DyeColor.byId(api.getWoolData()));
+        DataComponentAdapters.register(DataComponents.MOOSHROOM_VARIANT, nms -> MushroomCow.Variant.values()[nms.ordinal()], api -> MushroomCow.Variant.values()[api.ordinal()]);
+        DataComponentAdapters.register(DataComponents.RABBIT_VARIANT, nms -> Rabbit.Type.values()[nms.ordinal()], api -> Rabbit.Variant.byId(api.ordinal()));
+        DataComponentAdapters.register(DataComponents.PIG_VARIANT, CraftPig.CraftVariant::minecraftHolderToBukkit, CraftPig.CraftVariant::bukkitToMinecraftHolder);
+        DataComponentAdapters.register(DataComponents.COW_VARIANT, CraftCow.CraftVariant::minecraftHolderToBukkit, CraftCow.CraftVariant::bukkitToMinecraftHolder);
+        DataComponentAdapters.register(DataComponents.CHICKEN_VARIANT, nms -> CraftChicken.CraftVariant.minecraftHolderToBukkit(nms.unwrap(CraftRegistry.getMinecraftRegistry()).orElseThrow()), api -> new EitherHolder<ChickenVariant>(CraftChicken.CraftVariant.bukkitToMinecraftHolder(api)));
+        DataComponentAdapters.register(DataComponents.FROG_VARIANT, CraftFrog.CraftVariant::minecraftHolderToBukkit, CraftFrog.CraftVariant::bukkitToMinecraftHolder);
+        DataComponentAdapters.register(DataComponents.ZOMBIE_NAUTILUS_VARIANT, nms -> CraftZombieNautilus.CraftVariant.minecraftHolderToBukkit(nms.unwrap(CraftRegistry.getMinecraftRegistry()).orElseThrow()), api -> new EitherHolder<ZombieNautilusVariant>(CraftZombieNautilus.CraftVariant.bukkitToMinecraftHolder(api)));
+        DataComponentAdapters.register(DataComponents.HORSE_VARIANT, nms -> Horse.Color.values()[nms.ordinal()], api -> Variant.byId(api.ordinal()));
+        DataComponentAdapters.register(DataComponents.PAINTING_VARIANT, CraftArt::minecraftHolderToBukkit, CraftArt::bukkitToMinecraftHolder);
+        DataComponentAdapters.register(DataComponents.LLAMA_VARIANT, nms -> Llama.Color.values()[nms.ordinal()], api -> Llama.Variant.byId(api.ordinal()));
+        DataComponentAdapters.register(DataComponents.AXOLOTL_VARIANT, nms -> Axolotl.Variant.values()[nms.ordinal()], api -> Axolotl.Variant.byId(api.ordinal()));
+        DataComponentAdapters.register(DataComponents.CAT_VARIANT, CraftCat.CraftType::minecraftHolderToBukkit, CraftCat.CraftType::bukkitToMinecraftHolder);
+        DataComponentAdapters.register(DataComponents.CAT_COLLAR, nms -> org.bukkit.DyeColor.getByWoolData((byte)nms.getId()), api -> DyeColor.byId(api.getWoolData()));
+        DataComponentAdapters.register(DataComponents.SHEEP_COLOR, nms -> org.bukkit.DyeColor.getByWoolData((byte)nms.getId()), api -> DyeColor.byId(api.getWoolData()));
+        DataComponentAdapters.register(DataComponents.SHULKER_COLOR, nms -> org.bukkit.DyeColor.getByWoolData((byte)nms.getId()), api -> DyeColor.byId(api.getWoolData()));
+        for (ResourceKey<DataComponentType<?>> key : BuiltInRegistries.DATA_COMPONENT_TYPE.registryKeySet()) {
+            if (ADAPTERS.containsKey(key)) continue;
+            DataComponentAdapters.registerUnimplemented(key);
+        }
+    }
+
+    private static <NMS> ResourceKey<DataComponentType<?>> getKey(DataComponentType<NMS> type) {
+        return BuiltInRegistries.DATA_COMPONENT_TYPE.getResourceKey(type).orElseThrow();
+    }
+
+    public static void registerUntyped(DataComponentType<Unit> type) {
+        DataComponentAdapters.registerInternal(DataComponentAdapters.getKey(type), UNIT_TO_API_CONVERTER, DataComponentAdapter.API_TO_UNIT_CONVERTER, false);
+    }
+
+    private static <COMMON> void registerIdentity(DataComponentType<COMMON> type) {
+        DataComponentAdapters.registerInternal(DataComponentAdapters.getKey(type), Function.identity(), Function.identity(), true);
+    }
+
+    public static void registerUnimplemented(ResourceKey<DataComponentType<?>> key) {
+        DataComponentAdapters.registerInternal(key, UNIMPLEMENTED_TO_API_CONVERTER, DataComponentAdapter.API_TO_UNIMPLEMENTED_CONVERTER, false);
+    }
+
+    private static <NMS, API extends Handleable<NMS>> void register(DataComponentType<NMS> type, Function<NMS, API> vanillaToApi) {
+        DataComponentAdapters.registerInternal(DataComponentAdapters.getKey(type), vanillaToApi, Handleable::getHandle, false);
+    }
+
+    private static <NMS, API> void register(DataComponentType<NMS> type, Function<NMS, API> vanillaToApi, Function<API, NMS> apiToVanilla) {
+        DataComponentAdapters.registerInternal(DataComponentAdapters.getKey(type), vanillaToApi, apiToVanilla, false);
+    }
+
+    private static <NMS, API> void registerInternal(ResourceKey<DataComponentType<?>> key, Function<NMS, API> vanillaToApi, Function<API, NMS> apiToVanilla, boolean codecValidation) {
+        if (ADAPTERS.containsKey(key)) {
+            throw new IllegalStateException("Duplicate adapter registration for " + String.valueOf(key));
+        }
+        ADAPTERS.put(key, new DataComponentAdapter<NMS, API>(apiToVanilla, vanillaToApi, codecValidation));
+    }
+}
+

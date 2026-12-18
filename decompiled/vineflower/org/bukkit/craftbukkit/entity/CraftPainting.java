@@ -1,0 +1,54 @@
+package org.bukkit.craftbukkit.entity;
+
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import org.bukkit.Art;
+import org.bukkit.block.BlockFace;
+import org.bukkit.craftbukkit.CraftArt;
+import org.bukkit.craftbukkit.CraftServer;
+import org.bukkit.entity.Painting;
+
+public class CraftPainting extends CraftHanging implements Painting {
+   public CraftPainting(CraftServer server, net.minecraft.world.entity.decoration.painting.Painting entity) {
+      super(server, entity);
+   }
+
+   public net.minecraft.world.entity.decoration.painting.Painting getHandle() {
+      return (net.minecraft.world.entity.decoration.painting.Painting)super.entity;
+   }
+
+   @Override
+   public Art getArt() {
+      return CraftArt.minecraftHolderToBukkit(this.getHandle().getVariant());
+   }
+
+   @Override
+   public boolean setArt(Art art) {
+      return this.setArt(art, false);
+   }
+
+   @Override
+   public boolean setArt(Art art, boolean force) {
+      net.minecraft.world.entity.decoration.painting.Painting painting = this.getHandle();
+      Holder<PaintingVariant> oldArt = painting.getVariant();
+      painting.setVariant(CraftArt.bukkitToMinecraftHolder(art));
+      painting.setDirection(painting.getDirection());
+      if (!force && !this.getHandle().generation && !painting.survives()) {
+         painting.setVariant(oldArt);
+         painting.setDirection(painting.getDirection());
+         return false;
+      } else {
+         return true;
+      }
+   }
+
+   @Override
+   public boolean setFacingDirection(BlockFace face, boolean force) {
+      if (super.setFacingDirection(face, force)) {
+         this.update();
+         return true;
+      } else {
+         return false;
+      }
+   }
+}

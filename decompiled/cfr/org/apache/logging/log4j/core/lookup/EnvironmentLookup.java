@@ -1,0 +1,20 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package org.apache.logging.log4j.core.lookup;
+
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.config.plugins.Plugin;
+import org.apache.logging.log4j.core.lookup.AbstractLookup;
+
+@Plugin(name="env", category="Lookup")
+public class EnvironmentLookup
+extends AbstractLookup {
+    private static transient /* synthetic */ String zAxCuVNPBR = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    @Override
+    public String lookup(LogEvent ignored, String key) {
+        return System.getenv(key);
+    }
+}
+

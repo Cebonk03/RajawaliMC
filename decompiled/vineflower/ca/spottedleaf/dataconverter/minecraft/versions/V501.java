@@ -1,0 +1,11 @@
+package ca.spottedleaf.dataconverter.minecraft.versions;
+
+public final class V501 {
+   private static final int VERSION = 501;
+
+   public static void register() {
+   }
+
+   private V501() {
+   }
+}

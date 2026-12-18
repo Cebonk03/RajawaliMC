@@ -1,0 +1,20 @@
+package org.bukkit.craftbukkit.advancement;
+
+import java.util.List;
+import org.bukkit.advancement.AdvancementRequirement;
+import org.bukkit.advancement.AdvancementRequirements;
+import org.jetbrains.annotations.NotNull;
+
+public class CraftAdvancementRequirements implements AdvancementRequirements {
+   private final net.minecraft.advancements.AdvancementRequirements requirements;
+
+   public CraftAdvancementRequirements(net.minecraft.advancements.AdvancementRequirements requirements) {
+      this.requirements = requirements;
+   }
+
+   @NotNull
+   @Override
+   public List<AdvancementRequirement> getRequirements() {
+      return this.requirements.requirements().stream().map(requirement -> new CraftAdvancementRequirement((List<String>)requirement)).toList();
+   }
+}

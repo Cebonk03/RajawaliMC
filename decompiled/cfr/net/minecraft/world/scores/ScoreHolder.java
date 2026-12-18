@@ -1,0 +1,66 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.scores;
+
+import com.mojang.authlib.GameProfile;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import org.jspecify.annotations.Nullable;
+
+public interface ScoreHolder {
+    public static final String WILDCARD_NAME = "*";
+    public static final ScoreHolder WILDCARD = new ScoreHolder(){
+        private static transient /* synthetic */ String IgedWvftRp = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+        @Override
+        public String getScoreboardName() {
+            return ScoreHolder.WILDCARD_NAME;
+        }
+    };
+
+    public String getScoreboardName();
+
+    default public @Nullable Component getDisplayName() {
+        return null;
+    }
+
+    default public Component getFeedbackDisplayName() {
+        Component displayName = this.getDisplayName();
+        return displayName != null ? displayName.copy().withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(this.getScoreboardName())))) : Component.literal(this.getScoreboardName());
+    }
+
+    public static ScoreHolder forNameOnly(final String name) {
+        if (name.equals(WILDCARD_NAME)) {
+            return WILDCARD;
+        }
+        final MutableComponent component = Component.literal(name);
+        return new ScoreHolder(){
+            private static transient /* synthetic */ String WaqsYBvNJG = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+            @Override
+            public String getScoreboardName() {
+                return name;
+            }
+
+            @Override
+            public Component getFeedbackDisplayName() {
+                return component;
+            }
+        };
+    }
+
+    public static ScoreHolder fromGameProfile(GameProfile gameProfile) {
+        final String string = gameProfile.name();
+        return new ScoreHolder(){
+            private static transient /* synthetic */ String rkXATiVCno = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+            @Override
+            public String getScoreboardName() {
+                return string;
+            }
+        };
+    }
+}
+

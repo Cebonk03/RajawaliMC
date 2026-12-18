@@ -1,0 +1,47 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.core.component.predicates;
+
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Optional;
+import java.util.function.Predicate;
+import net.minecraft.advancements.criterion.CollectionPredicate;
+import net.minecraft.advancements.criterion.MinMaxBounds;
+import net.minecraft.advancements.criterion.SingleComponentItemPredicate;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.item.component.WrittenBookContent;
+
+public record WrittenBookPredicate(Optional<CollectionPredicate<Filterable<Component>, PagePredicate>> pages, Optional<String> author, Optional<String> title, MinMaxBounds.Ints generation, Optional<Boolean> resolved) implements SingleComponentItemPredicate<WrittenBookContent>
+{
+    public static final Codec<WrittenBookPredicate> CODEC = RecordCodecBuilder.create(instance -> instance.group(CollectionPredicate.codec(PagePredicate.CODEC).optionalFieldOf("pages").forGetter(WrittenBookPredicate::pages), Codec.STRING.optionalFieldOf("author").forGetter(WrittenBookPredicate::author), Codec.STRING.optionalFieldOf("title").forGetter(WrittenBookPredicate::title), MinMaxBounds.Ints.CODEC.optionalFieldOf("generation", MinMaxBounds.Ints.ANY).forGetter(WrittenBookPredicate::generation), Codec.BOOL.optionalFieldOf("resolved").forGetter(WrittenBookPredicate::resolved)).apply((Applicative<WrittenBookPredicate, ?>)instance, WrittenBookPredicate::new));
+    private static transient /* synthetic */ String WTePlNvkRE = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    @Override
+    public DataComponentType<WrittenBookContent> componentType() {
+        return DataComponents.WRITTEN_BOOK_CONTENT;
+    }
+
+    @Override
+    public boolean matches(WrittenBookContent value) {
+        return !(this.author.isPresent() && !this.author.get().equals(value.author()) || this.title.isPresent() && !this.title.get().equals(value.title().raw()) || !this.generation.matches(value.generation()) || this.resolved.isPresent() && this.resolved.get().booleanValue() != value.resolved() || this.pages.isPresent() && !this.pages.get().test(value.pages()));
+    }
+
+    public record PagePredicate(Component contents) implements Predicate<Filterable<Component>>
+    {
+        public static final Codec<PagePredicate> CODEC = ComponentSerialization.CODEC.xmap(PagePredicate::new, PagePredicate::contents);
+        private static transient /* synthetic */ String HxAftVlpzt = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+        @Override
+        public boolean test(Filterable<Component> value) {
+            return value.raw().equals(this.contents);
+        }
+    }
+}
+

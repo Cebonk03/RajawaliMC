@@ -1,0 +1,41 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package ca.spottedleaf.dataconverter.minecraft.versions;
+
+import ca.spottedleaf.dataconverter.minecraft.datatypes.MCTypeRegistry;
+import ca.spottedleaf.dataconverter.types.ListType;
+import ca.spottedleaf.dataconverter.types.ObjectType;
+import ca.spottedleaf.dataconverter.types.MapType;
+import ca.spottedleaf.dataconverter.converters.DataConverter;
+
+public final class V3809
+{
+    private static final int VERSION = 3809;
+    
+    public static void register() {
+        final DataConverter<MapType, MapType> slotConverter = new DataConverter<MapType, MapType>(3809) {
+            @Override
+            public MapType convert(final MapType data, final long sourceVersion, final long toVersion) {
+                final ListType items = data.getList("Items", ObjectType.MAP);
+                if (items == null) {
+                    return null;
+                }
+                for (int i = 0, len = items.size(); i < len; ++i) {
+                    final MapType item = items.getMap(i);
+                    final int slot = item.getInt("Slot", 2);
+                    item.setByte("Slot", (byte)(slot - 2));
+                }
+                return null;
+            }
+        };
+        MCTypeRegistry.ENTITY.addConverterForId("minecraft:llama", slotConverter);
+        MCTypeRegistry.ENTITY.addConverterForId("minecraft:trader_llama", slotConverter);
+        MCTypeRegistry.ENTITY.addConverterForId("minecraft:mule", slotConverter);
+        MCTypeRegistry.ENTITY.addConverterForId("minecraft:donkey", slotConverter);
+    }
+    
+    private V3809() {
+    }
+}

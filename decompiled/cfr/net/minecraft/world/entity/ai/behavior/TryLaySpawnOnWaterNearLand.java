@@ -1,0 +1,48 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.entity.ai.behavior;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import net.minecraft.world.entity.ai.behavior.declarative.BehaviorBuilder;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.Fluids;
+import org.bukkit.craftbukkit.event.CraftEventFactory;
+
+public class TryLaySpawnOnWaterNearLand {
+    private static transient /* synthetic */ String zeUfinqivz = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public static BehaviorControl<LivingEntity> create(Block spawnBlock) {
+        return BehaviorBuilder.create((BehaviorBuilder.Instance<E> instance) -> instance.group(instance.absent(MemoryModuleType.ATTACK_TARGET), instance.present(MemoryModuleType.WALK_TARGET), instance.present(MemoryModuleType.IS_PREGNANT)).apply(instance, (attackTarget, walkTarget, isPregnant) -> (level, entity, gameTime) -> {
+            if (!entity.isInWater() && entity.onGround()) {
+                BlockPos blockPos = entity.blockPosition().below();
+                for (Direction direction : Direction.Plane.HORIZONTAL) {
+                    BlockPos blockPos2;
+                    BlockPos blockPos1 = blockPos.relative(direction);
+                    if (!level.getBlockState(blockPos1).getCollisionShape(level, blockPos1).getFaceShape(Direction.UP).isEmpty() || !level.getFluidState(blockPos1).is(Fluids.WATER) || !level.getBlockState(blockPos2 = blockPos1.above()).isAir()) continue;
+                    BlockState blockState = spawnBlock.defaultBlockState();
+                    if (!CraftEventFactory.callEntityChangeBlockEvent(entity, blockPos2, blockState)) {
+                        isPregnant.erase();
+                        return true;
+                    }
+                    level.setBlock(blockPos2, blockState, 3);
+                    level.gameEvent(GameEvent.BLOCK_PLACE, blockPos2, GameEvent.Context.of(entity, blockState));
+                    level.playSound(null, entity, SoundEvents.FROG_LAY_SPAWN, SoundSource.BLOCKS, 1.0f, 1.0f);
+                    isPregnant.erase();
+                    return true;
+                }
+                return true;
+            }
+            return false;
+        }));
+    }
+}
+

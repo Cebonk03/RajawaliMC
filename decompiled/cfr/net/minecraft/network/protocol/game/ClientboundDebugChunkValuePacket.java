@@ -1,0 +1,30 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.network.protocol.game;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketType;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.GamePacketTypes;
+import net.minecraft.util.debug.DebugSubscription;
+import net.minecraft.world.level.ChunkPos;
+
+public record ClientboundDebugChunkValuePacket(ChunkPos chunkPos, DebugSubscription.Update<?> update) implements Packet<ClientGamePacketListener>
+{
+    public static final StreamCodec<RegistryFriendlyByteBuf, ClientboundDebugChunkValuePacket> STREAM_CODEC = StreamCodec.composite(ChunkPos.STREAM_CODEC, ClientboundDebugChunkValuePacket::chunkPos, DebugSubscription.Update.STREAM_CODEC, ClientboundDebugChunkValuePacket::update, ClientboundDebugChunkValuePacket::new);
+    private static transient /* synthetic */ String PeOUoBPVJx = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    @Override
+    public PacketType<ClientboundDebugChunkValuePacket> type() {
+        return GamePacketTypes.CLIENTBOUND_DEBUG_CHUNK_VALUE;
+    }
+
+    @Override
+    public void handle(ClientGamePacketListener handler) {
+        handler.handleDebugChunkValue(this);
+    }
+}
+

@@ -1,0 +1,17 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.kyori.adventure.text.minimessage.tag.standard;
+
+import net.kyori.adventure.text.minimessage.tag.ParserDirective;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+
+final class ResetTag {
+    private static final String RESET = "reset";
+    static final TagResolver RESOLVER = TagResolver.resolver("reset", ParserDirective.RESET);
+    private static transient /* synthetic */ String SAFqhhyqie = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    private ResetTag() {
+    }
+}
+

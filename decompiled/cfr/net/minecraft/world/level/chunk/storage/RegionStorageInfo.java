@@ -1,0 +1,16 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.level.chunk.storage;
+
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+
+public record RegionStorageInfo(String level, ResourceKey<Level> dimension, String type) {
+    private static transient /* synthetic */ String bKTzVotjoB = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public RegionStorageInfo withTypeSuffix(String suffix) {
+        return new RegionStorageInfo(this.level, this.dimension, this.type + suffix);
+    }
+}
+

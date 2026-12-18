@@ -1,0 +1,23 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.util.datafix.schemas;
+
+import com.mojang.datafixers.schemas.Schema;
+import java.util.function.Supplier;
+import net.minecraft.util.datafix.schemas.V705;
+
+final class V705$$Lambda
+implements Supplier {
+    private final Schema arg$1;
+    private static transient /* synthetic */ String IoItqZkucR = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    private V705$$Lambda(Schema schema) {
+        this.arg$1 = schema;
+    }
+
+    public Object get() {
+        return V705.lambda$registerTypes$26(this.arg$1);
+    }
+}
+

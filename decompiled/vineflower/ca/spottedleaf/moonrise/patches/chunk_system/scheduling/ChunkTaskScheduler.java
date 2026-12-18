@@ -1,0 +1,893 @@
+package ca.spottedleaf.moonrise.patches.chunk_system.scheduling;
+
+import ca.spottedleaf.concurrentutil.executor.PrioritisedExecutor;
+import ca.spottedleaf.concurrentutil.executor.queue.AreaDependentQueue;
+import ca.spottedleaf.concurrentutil.executor.queue.PrioritisedTaskQueue;
+import ca.spottedleaf.concurrentutil.executor.thread.BalancedPrioritisedThreadPool;
+import ca.spottedleaf.concurrentutil.lock.ReentrantAreaLock;
+import ca.spottedleaf.concurrentutil.util.ConcurrentUtil;
+import ca.spottedleaf.concurrentutil.util.Priority;
+import ca.spottedleaf.moonrise.common.util.CoordinateUtils;
+import ca.spottedleaf.moonrise.common.util.JsonUtil;
+import ca.spottedleaf.moonrise.common.util.MoonriseCommon;
+import ca.spottedleaf.moonrise.common.util.TickThread;
+import ca.spottedleaf.moonrise.common.util.WorldUtil;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.task.ChunkFullTask;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.task.ChunkLightTask;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.task.ChunkLoadTask;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.task.ChunkProgressionTask;
+import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.task.ChunkUpgradeGenericStatusTask;
+import ca.spottedleaf.moonrise.patches.chunk_system.ticket.ChunkSystemTicketType;
+import ca.spottedleaf.moonrise.patches.chunk_system.util.ParallelSearchRadiusIteration;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.mojang.logging.LogUtils;
+import java.io.File;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Map.Entry;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import net.minecraft.CrashReport;
+import net.minecraft.CrashReportCategory;
+import net.minecraft.ReportedException;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkLevel;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.FullChunkStatus;
+import net.minecraft.server.level.GenerationChunkHolder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.util.StaticCache2D;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkPyramid;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStep;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+
+public final class ChunkTaskScheduler {
+   private static final Logger LOGGER = LogUtils.getClassLogger();
+   public static final TicketType CHUNK_LOAD = ChunkSystemTicketType.create("chunk_system:chunk_load", Long::compareTo);
+   private static final AtomicLong CHUNK_LOAD_IDS = new AtomicLong();
+   public static final TicketType NON_FULL_CHUNK_LOAD = ChunkSystemTicketType.create("chunk_system:non_full_load", Long::compareTo);
+   private static final AtomicLong NON_FULL_CHUNK_LOAD_IDS = new AtomicLong();
+   public static final TicketType ENTITY_LOAD = ChunkSystemTicketType.create("chunk_system:entity_load", Long::compareTo);
+   private static final AtomicLong ENTITY_LOAD_IDS = new AtomicLong();
+   public static final TicketType POI_LOAD = ChunkSystemTicketType.create("chunk_system:poi_load", Long::compareTo);
+   private static final AtomicLong POI_LOAD_IDS = new AtomicLong();
+   public static final TicketType CHUNK_RELIGHT = ChunkSystemTicketType.create("starlight:chunk_relight", Long::compareTo);
+   private static final AtomicLong CHUNK_RELIGHT_IDS = new AtomicLong();
+   public final ServerLevel world;
+   public final AreaDependentQueue radiusAwareScheduler;
+   public final BalancedPrioritisedThreadPool.OrderedStreamGroup.Queue parallelGenExecutor;
+   public final BalancedPrioritisedThreadPool.OrderedStreamGroup.Queue loadExecutor;
+   public final BalancedPrioritisedThreadPool.OrderedStreamGroup.Queue ioExecutor;
+   public final BalancedPrioritisedThreadPool.OrderedStreamGroup.Queue compressionExecutor;
+   public final BalancedPrioritisedThreadPool.OrderedStreamGroup.Queue saveExecutor;
+   private final PrioritisedTaskQueue mainThreadExecutor = new PrioritisedTaskQueue();
+   public final ChunkHolderManager chunkHolderManager;
+   private static final int[] ACCESS_RADIUS_TABLE_LOAD;
+   private static final int[] ACCESS_RADIUS_TABLE_GEN;
+   private static final int[] ACCESS_RADIUS_TABLE;
+   private static final int MAX_ACCESS_RADIUS;
+   public final ReentrantAreaLock schedulingLockArea;
+   private final int lockShift;
+   private volatile boolean shutdown;
+   private final AtomicBoolean failedChunkSystem = new AtomicBoolean();
+   public static final ArrayDeque<ChunkTaskScheduler.ChunkInfo> WAITING_CHUNKS;
+
+   public static Long getNextChunkLoadId() {
+      return CHUNK_LOAD_IDS.getAndIncrement();
+   }
+
+   public static Long getNextNonFullLoadId() {
+      return NON_FULL_CHUNK_LOAD_IDS.getAndIncrement();
+   }
+
+   public static Long getNextEntityLoadId() {
+      return ENTITY_LOAD_IDS.getAndIncrement();
+   }
+
+   public static Long getNextPoiLoadId() {
+      return POI_LOAD_IDS.getAndIncrement();
+   }
+
+   public static Long getNextChunkRelightId() {
+      return CHUNK_RELIGHT_IDS.getAndIncrement();
+   }
+
+   public static int getTicketLevel(ChunkStatus status) {
+      return ChunkLevel.byStatus(status);
+   }
+
+   private static int getAccessRadius0(ChunkStatus toStatus, ChunkPyramid pyramid) {
+      if (toStatus == ChunkStatus.EMPTY) {
+         return 0;
+      }
+
+      ChunkStep chunkStep = pyramid.getStepTo(toStatus);
+      int radius = chunkStep.getAccumulatedRadiusOf(ChunkStatus.EMPTY);
+      int maxRange = radius;
+
+      for (int dist = 0; dist <= radius; dist++) {
+         ChunkStatus requiredNeighbourStatus = chunkStep.moonrise$getRequiredStatusAtRadius(dist);
+         int rad = ACCESS_RADIUS_TABLE[requiredNeighbourStatus.getIndex()];
+         if (rad == -1) {
+            throw new IllegalStateException();
+         }
+
+         maxRange = Math.max(maxRange, dist + rad);
+      }
+
+      return maxRange;
+   }
+
+   public static int getMaxAccessRadius() {
+      return MAX_ACCESS_RADIUS;
+   }
+
+   public static int getAccessRadius(ChunkStatus genStatus) {
+      return ACCESS_RADIUS_TABLE[genStatus.getIndex()];
+   }
+
+   public static int getAccessRadius(FullChunkStatus status) {
+      return status.ordinal() - 1 + getAccessRadius(ChunkStatus.FULL);
+   }
+
+   public final int getChunkSystemLockShift() {
+      return this.lockShift;
+   }
+
+   public boolean hasShutdown() {
+      return this.shutdown;
+   }
+
+   public void setShutdown(boolean shutdown) {
+      this.shutdown = shutdown;
+   }
+
+   public ChunkTaskScheduler(ServerLevel world) {
+      this.world = world;
+      this.lockShift = Math.max(world.moonrise$getRegionChunkShift(), 6);
+      this.schedulingLockArea = new ReentrantAreaLock(this.getChunkSystemLockShift());
+      this.parallelGenExecutor = MoonriseCommon.SERVER_GROUP.createExecutor();
+      this.loadExecutor = MoonriseCommon.SERVER_GROUP.createExecutor();
+      this.radiusAwareScheduler = new AreaDependentQueue(this.parallelGenExecutor, 4);
+      this.ioExecutor = MoonriseCommon.SERVER_IO_GROUP.createExecutor();
+      this.compressionExecutor = MoonriseCommon.SERVER_GROUP.createExecutor();
+      this.saveExecutor = MoonriseCommon.SERVER_GROUP.createExecutor();
+      this.chunkHolderManager = new ChunkHolderManager(world, this);
+   }
+
+   public static Object stringIfNull(Object obj) {
+      return obj == null ? "null" : obj;
+   }
+
+   public void unrecoverableChunkSystemFailure(int chunkX, int chunkZ, Map<String, Object> objectsOfInterest, Throwable thr) {
+      NewChunkHolder holder = this.chunkHolderManager.getChunkHolder(chunkX, chunkZ);
+      LOGGER.error("Chunk system error at chunk (" + chunkX + "," + chunkZ + "), holder: " + holder + ", exception:", new Throwable(thr));
+      if (!this.failedChunkSystem.getAndSet(true)) {
+         ReportedException reportedException = thr instanceof ReportedException
+            ? (ReportedException)thr
+            : new ReportedException(new CrashReport("Chunk system error", thr));
+         CrashReportCategory crashReportCategory = reportedException.getReport().addCategory("Chunk system details");
+         crashReportCategory.setDetail("Chunk coordinate", new ChunkPos(chunkX, chunkZ).toString());
+         crashReportCategory.setDetail("ChunkHolder", Objects.toString(holder));
+         crashReportCategory.setDetail("unrecoverableChunkSystemFailure caller thread", Thread.currentThread().getName());
+         crashReportCategory = reportedException.getReport().addCategory("Chunk System Objects of Interest");
+
+         for (Entry<String, Object> entry : objectsOfInterest.entrySet()) {
+            if (entry.getValue() instanceof Throwable thrObject) {
+               crashReportCategory.setDetailError(Objects.toString(entry.getKey()), thrObject);
+            } else {
+               crashReportCategory.setDetail(Objects.toString(entry.getKey()), Objects.toString(entry.getValue()));
+            }
+         }
+
+         Runnable crash = () -> {
+            throw new RuntimeException("Chunk system crash propagated from unrecoverableChunkSystemFailure", reportedException);
+         };
+         this.scheduleChunkTask(chunkX, chunkZ, crash, Priority.BLOCKING);
+         this.world
+            .getServer()
+            .moonrise$setChunkSystemCrash(new RuntimeException("Chunk system crash propagated from unrecoverableChunkSystemFailure", reportedException));
+      }
+   }
+
+   public boolean executeMainThreadTask() {
+      TickThread.ensureTickThread("Cannot execute main thread task off-main");
+      return this.mainThreadExecutor.executeTask();
+   }
+
+   public void executeAllRecentlyQueuedMainThreadTasks() {
+      long executed = this.mainThreadExecutor.getTotalTasksExecuted();
+      long scheduled = this.mainThreadExecutor.getTotalTasksScheduled();
+      long left = scheduled - executed;
+      long i = 0L;
+
+      while (i < left && this.mainThreadExecutor.executeTask()) {
+         i++;
+      }
+   }
+
+   public void raisePriority(int x, int z, Priority priority) {
+      this.chunkHolderManager.raisePriority(x, z, priority);
+   }
+
+   public void setPriority(int x, int z, Priority priority) {
+      this.chunkHolderManager.setPriority(x, z, priority);
+   }
+
+   public void lowerPriority(int x, int z, Priority priority) {
+      this.chunkHolderManager.lowerPriority(x, z, priority);
+   }
+
+   public void scheduleTickingState(int chunkX, int chunkZ, FullChunkStatus toStatus, boolean addTicket, Priority priority, Consumer<LevelChunk> onComplete) {
+      int radius = toStatus.ordinal() - 1;
+      if (!TickThread.isTickThreadFor(this.world, chunkX, chunkZ, Math.max(0, radius))) {
+         this.scheduleChunkTask(chunkX, chunkZ, () -> this.scheduleTickingState(chunkX, chunkZ, toStatus, addTicket, priority, onComplete), priority);
+      } else {
+         int accessRadius = getAccessRadius(toStatus);
+         if (this.chunkHolderManager.ticketLockArea.isHeldByCurrentThread(chunkX, chunkZ, accessRadius)) {
+            throw new IllegalStateException("Cannot schedule chunk load during ticket level update");
+         }
+
+         if (this.schedulingLockArea.isHeldByCurrentThread(chunkX, chunkZ, accessRadius)) {
+            throw new IllegalStateException("Cannot schedule chunk loading recursively");
+         }
+
+         if (toStatus == FullChunkStatus.INACCESSIBLE) {
+            throw new IllegalArgumentException("Cannot wait for INACCESSIBLE status");
+         }
+
+         int minLevel = 33 - (toStatus.ordinal() - 1);
+         Long chunkReference = addTicket ? getNextChunkLoadId() : null;
+         long chunkKey = CoordinateUtils.getChunkKey(chunkX, chunkZ);
+         if (addTicket) {
+            this.chunkHolderManager.addTicketAtLevel(CHUNK_LOAD, chunkKey, minLevel, chunkReference);
+            this.chunkHolderManager.processTicketUpdates();
+         }
+
+         Consumer<LevelChunk> loadCallback = onComplete == null && !addTicket ? null : chunkx -> {
+            try {
+               if (onComplete != null) {
+                  onComplete.accept(chunkx);
+               }
+            } finally {
+               if (addTicket) {
+                  this.chunkHolderManager.removeTicketAtLevel(CHUNK_LOAD, chunkKey, minLevel, chunkReference);
+               }
+            }
+         };
+         ReentrantAreaLock.Node ticketLock = this.chunkHolderManager.ticketLockArea.lock(chunkX, chunkZ, accessRadius);
+
+         boolean scheduled;
+         LevelChunk chunk;
+         try {
+            ReentrantAreaLock.Node schedulingLock = this.schedulingLockArea.lock(chunkX, chunkZ, accessRadius);
+
+            try {
+               NewChunkHolder chunkHolder = this.chunkHolderManager.getChunkHolder(chunkKey);
+               if (chunkHolder != null && chunkHolder.getTicketLevel() <= minLevel) {
+                  FullChunkStatus currStatus = chunkHolder.getChunkStatus();
+                  if (currStatus.isOrAfter(toStatus)) {
+                     scheduled = false;
+                     chunk = (LevelChunk)chunkHolder.getCurrentChunk();
+                  } else {
+                     scheduled = true;
+                     chunk = null;
+
+                     for (int dz = -radius; dz <= radius; dz++) {
+                        for (int dx = -radius; dx <= radius; dx++) {
+                           NewChunkHolder neighbour = (dx | dz) == 0 ? chunkHolder : this.chunkHolderManager.getChunkHolder(dx + chunkX, dz + chunkZ);
+                           if (neighbour != null) {
+                              neighbour.raisePriority(priority);
+                           }
+                        }
+                     }
+
+                     if (loadCallback != null) {
+                        chunkHolder.addFullStatusConsumer(toStatus, loadCallback);
+                     }
+                  }
+               } else {
+                  scheduled = false;
+                  chunk = null;
+               }
+            } finally {
+               this.schedulingLockArea.unlock(schedulingLock);
+            }
+         } finally {
+            this.chunkHolderManager.ticketLockArea.unlock(ticketLock);
+         }
+
+         if (loadCallback != null && !scheduled) {
+            try {
+               loadCallback.accept(chunk);
+            } catch (Throwable thr) {
+               LOGGER.error("Failed to process chunk full status callback", thr);
+            }
+         }
+      }
+   }
+
+   public void scheduleChunkLoad(
+      int chunkX, int chunkZ, boolean gen, ChunkStatus toStatus, boolean addTicket, Priority priority, Consumer<ChunkAccess> onComplete
+   ) {
+      if (gen) {
+         this.scheduleChunkLoad(chunkX, chunkZ, toStatus, addTicket, priority, onComplete);
+      } else {
+         this.scheduleChunkLoad(chunkX, chunkZ, ChunkStatus.EMPTY, addTicket, priority, chunk -> {
+            if (chunk == null) {
+               if (onComplete != null) {
+                  onComplete.accept(null);
+               }
+            } else if (chunk.getPersistedStatus().isOrAfter(toStatus)) {
+               this.scheduleChunkLoad(chunkX, chunkZ, toStatus, addTicket, priority, onComplete);
+            } else if (onComplete != null) {
+               onComplete.accept(null);
+            }
+         });
+      }
+   }
+
+   public boolean beginChunkLoadForNonFullSync(int chunkX, int chunkZ, ChunkStatus toStatus, Priority priority) {
+      int accessRadius = getAccessRadius(toStatus);
+      long chunkKey = CoordinateUtils.getChunkKey(chunkX, chunkZ);
+      int minLevel = getTicketLevel(toStatus);
+      List<ChunkProgressionTask> tasks = new ArrayList<>();
+      ReentrantAreaLock.Node ticketLock = this.chunkHolderManager.ticketLockArea.lock(chunkX, chunkZ, accessRadius);
+
+      try {
+         ReentrantAreaLock.Node schedulingLock = this.schedulingLockArea.lock(chunkX, chunkZ, accessRadius);
+
+         try {
+            NewChunkHolder chunkHolder = this.chunkHolderManager.getChunkHolder(chunkKey);
+            if (chunkHolder == null || chunkHolder.getTicketLevel() > minLevel) {
+               return false;
+            }
+
+            ChunkStatus genStatus = chunkHolder.getCurrentGenStatus();
+            if (genStatus != null && genStatus.isOrAfter(toStatus)) {
+               return true;
+            }
+
+            chunkHolder.raisePriority(priority);
+            if (!chunkHolder.upgradeGenTarget(toStatus)) {
+               this.schedule(chunkX, chunkZ, toStatus, chunkHolder, tasks);
+            }
+         } finally {
+            this.schedulingLockArea.unlock(schedulingLock);
+         }
+      } finally {
+         this.chunkHolderManager.ticketLockArea.unlock(ticketLock);
+      }
+
+      int var23 = 0;
+
+      for (int var24 = tasks.size(); var23 < var24; var23++) {
+         tasks.get(var23).schedule();
+      }
+
+      return true;
+   }
+
+   public ChunkAccess syncLoadNonFull(int chunkX, int chunkZ, ChunkStatus status) {
+      if (status == null || status.isOrAfter(ChunkStatus.FULL)) {
+         throw new IllegalArgumentException("Status: " + status);
+      } else if (!TickThread.isTickThread()) {
+         return this.world.getChunkSource().getChunk(chunkX, chunkZ, status, true);
+      } else {
+         ChunkAccess loaded = this.world.moonrise$getSpecificChunkIfLoaded(chunkX, chunkZ, status);
+         if (loaded != null) {
+            return loaded;
+         } else if (this.hasShutdown()) {
+            throw new IllegalStateException(
+               "Chunk system has shut down, cannot process chunk requests in world '"
+                  + WorldUtil.getWorldName(this.world)
+                  + "' at ("
+                  + chunkX
+                  + ","
+                  + chunkZ
+                  + ") status: "
+                  + status
+            );
+         } else {
+            Long ticketId = getNextNonFullLoadId();
+            int ticketLevel = getTicketLevel(status);
+            this.chunkHolderManager.addTicketAtLevel(NON_FULL_CHUNK_LOAD, chunkX, chunkZ, ticketLevel, ticketId);
+            this.chunkHolderManager.processTicketUpdates();
+            this.beginChunkLoadForNonFullSync(chunkX, chunkZ, status, Priority.BLOCKING);
+            this.world.getChunkSource().mainThreadProcessor.managedBlock(() -> this.world.moonrise$getSpecificChunkIfLoaded(chunkX, chunkZ, status) != null);
+            loaded = this.world.moonrise$getSpecificChunkIfLoaded(chunkX, chunkZ, status);
+            this.chunkHolderManager.removeTicketAtLevel(NON_FULL_CHUNK_LOAD, chunkX, chunkZ, ticketLevel, ticketId);
+            if (loaded == null) {
+               throw new IllegalStateException("Expected chunk to be loaded for status " + status);
+            } else {
+               return loaded;
+            }
+         }
+      }
+   }
+
+   public void scheduleChunkLoad(int chunkX, int chunkZ, ChunkStatus toStatus, boolean addTicket, Priority priority, Consumer<ChunkAccess> onComplete) {
+      if (!TickThread.isTickThreadFor(this.world, chunkX, chunkZ)) {
+         this.scheduleChunkTask(chunkX, chunkZ, () -> this.scheduleChunkLoad(chunkX, chunkZ, toStatus, addTicket, priority, onComplete), priority);
+      } else {
+         int accessRadius = getAccessRadius(toStatus);
+         if (this.chunkHolderManager.ticketLockArea.isHeldByCurrentThread(chunkX, chunkZ, accessRadius)) {
+            throw new IllegalStateException("Cannot schedule chunk load during ticket level update");
+         }
+
+         if (this.schedulingLockArea.isHeldByCurrentThread(chunkX, chunkZ, accessRadius)) {
+            throw new IllegalStateException("Cannot schedule chunk loading recursively");
+         }
+
+         if (toStatus == ChunkStatus.FULL) {
+            this.scheduleTickingState(chunkX, chunkZ, FullChunkStatus.FULL, addTicket, priority, onComplete);
+         } else {
+            int minLevel = getTicketLevel(toStatus);
+            Long chunkReference = addTicket ? getNextChunkLoadId() : null;
+            long chunkKey = CoordinateUtils.getChunkKey(chunkX, chunkZ);
+            if (addTicket) {
+               this.chunkHolderManager.addTicketAtLevel(CHUNK_LOAD, chunkKey, minLevel, chunkReference);
+               this.chunkHolderManager.processTicketUpdates();
+            }
+
+            Consumer<ChunkAccess> loadCallback = onComplete == null && !addTicket ? null : chunkx -> {
+               try {
+                  if (onComplete != null) {
+                     onComplete.accept(chunkx);
+                  }
+               } finally {
+                  if (addTicket) {
+                     this.chunkHolderManager.removeTicketAtLevel(CHUNK_LOAD, chunkKey, minLevel, chunkReference);
+                  }
+               }
+            };
+            List<ChunkProgressionTask> tasks = new ArrayList<>();
+            ReentrantAreaLock.Node ticketLock = this.chunkHolderManager.ticketLockArea.lock(chunkX, chunkZ, accessRadius);
+
+            boolean scheduled;
+            ChunkAccess chunk;
+            try {
+               ReentrantAreaLock.Node schedulingLock = this.schedulingLockArea.lock(chunkX, chunkZ, accessRadius);
+
+               try {
+                  NewChunkHolder chunkHolder = this.chunkHolderManager.getChunkHolder(chunkKey);
+                  if (chunkHolder != null && chunkHolder.getTicketLevel() <= minLevel) {
+                     ChunkStatus genStatus = chunkHolder.getCurrentGenStatus();
+                     if (genStatus != null && genStatus.isOrAfter(toStatus)) {
+                        scheduled = false;
+                        chunk = chunkHolder.getCurrentChunk();
+                     } else {
+                        scheduled = true;
+                        chunk = null;
+                        chunkHolder.raisePriority(priority);
+                        if (!chunkHolder.upgradeGenTarget(toStatus)) {
+                           this.schedule(chunkX, chunkZ, toStatus, chunkHolder, tasks);
+                        }
+
+                        if (loadCallback != null) {
+                           chunkHolder.addStatusConsumer(toStatus, loadCallback);
+                        }
+                     }
+                  } else {
+                     scheduled = false;
+                     chunk = null;
+                  }
+               } finally {
+                  this.schedulingLockArea.unlock(schedulingLock);
+               }
+            } finally {
+               this.chunkHolderManager.ticketLockArea.unlock(ticketLock);
+            }
+
+            int var31 = 0;
+
+            for (int var32 = tasks.size(); var31 < var32; var31++) {
+               tasks.get(var31).schedule();
+            }
+
+            if (loadCallback != null && !scheduled) {
+               try {
+                  loadCallback.accept(chunk);
+               } catch (Throwable thr) {
+                  LOGGER.error("Failed to process chunk status callback", thr);
+               }
+            }
+         }
+      }
+   }
+
+   private ChunkProgressionTask createTask(
+      int chunkX,
+      int chunkZ,
+      ChunkAccess chunk,
+      NewChunkHolder chunkHolder,
+      StaticCache2D<GenerationChunkHolder> neighbours,
+      ChunkStatus toStatus,
+      Priority initialPriority
+   ) {
+      if (toStatus == ChunkStatus.EMPTY) {
+         return new ChunkLoadTask(this, this.world, chunkX, chunkZ, chunkHolder, initialPriority);
+      } else if (toStatus == ChunkStatus.LIGHT) {
+         return new ChunkLightTask(this, this.world, chunkX, chunkZ, chunk, initialPriority);
+      } else {
+         return toStatus == ChunkStatus.FULL
+            ? new ChunkFullTask(this, this.world, chunkX, chunkZ, chunkHolder, chunk, initialPriority)
+            : new ChunkUpgradeGenericStatusTask(this, this.world, chunkX, chunkZ, chunk, neighbours, toStatus, initialPriority);
+      }
+   }
+
+   ChunkProgressionTask schedule(int chunkX, int chunkZ, ChunkStatus targetStatus, NewChunkHolder chunkHolder, List<ChunkProgressionTask> allTasks) {
+      return this.schedule(chunkX, chunkZ, targetStatus, chunkHolder, allTasks, chunkHolder.getEffectivePriority(Priority.NORMAL));
+   }
+
+   private ChunkProgressionTask schedule(
+      int chunkX, int chunkZ, ChunkStatus targetStatus, NewChunkHolder chunkHolder, List<ChunkProgressionTask> allTasks, Priority minPriority
+   ) {
+      if (!this.schedulingLockArea.isHeldByCurrentThread(chunkX, chunkZ, getAccessRadius(targetStatus))) {
+         throw new IllegalStateException("Not holding scheduling lock");
+      }
+
+      if (chunkHolder.hasGenerationTask()) {
+         chunkHolder.upgradeGenTarget(targetStatus);
+         return null;
+      }
+
+      Priority requestedPriority = Priority.max(minPriority, chunkHolder.getEffectivePriority(Priority.NORMAL));
+      ChunkStatus currentGenStatus = chunkHolder.getCurrentGenStatus();
+      ChunkAccess chunk = chunkHolder.getCurrentChunk();
+      if (currentGenStatus == null) {
+         ChunkProgressionTask task = this.createTask(chunkX, chunkZ, chunk, chunkHolder, null, ChunkStatus.EMPTY, requestedPriority);
+         allTasks.add(task);
+         List<NewChunkHolder> chunkHolderNeighbours = new ArrayList<>(1);
+         chunkHolderNeighbours.add(chunkHolder);
+         chunkHolder.setGenerationTarget(targetStatus);
+         chunkHolder.setGenerationTask(task, ChunkStatus.EMPTY, chunkHolderNeighbours);
+         return task;
+      }
+
+      if (currentGenStatus.isOrAfter(targetStatus)) {
+         return null;
+      }
+
+      chunkHolder.setGenerationTarget(targetStatus);
+      ChunkStatus chunkRealStatus = chunk.getPersistedStatus();
+      ChunkStatus toStatus = currentGenStatus.moonrise$getNextStatus();
+      ChunkPyramid chunkPyramid = chunkRealStatus.isOrAfter(toStatus) ? ChunkPyramid.LOADING_PYRAMID : ChunkPyramid.GENERATION_PYRAMID;
+      ChunkStep chunkStep = chunkPyramid.getStepTo(toStatus);
+      int neighbourReadRadius = Math.max(0, chunkStep.getAccumulatedRadiusOf(ChunkStatus.EMPTY));
+      boolean unGeneratedNeighbours = false;
+      if (neighbourReadRadius > 0) {
+         ChunkMap chunkMap = this.world.getChunkSource().chunkMap;
+
+         for (long pos : ParallelSearchRadiusIteration.getSearchIteration(neighbourReadRadius)) {
+            int x = CoordinateUtils.getChunkX(pos);
+            int z = CoordinateUtils.getChunkZ(pos);
+            int radius = Math.max(Math.abs(x), Math.abs(z));
+            ChunkStatus requiredNeighbourStatus = chunkStep.moonrise$getRequiredStatusAtRadius(radius);
+            unGeneratedNeighbours |= this.checkNeighbour(chunkX + x, chunkZ + z, requiredNeighbourStatus, chunkHolder, allTasks, requestedPriority);
+         }
+      }
+
+      if (unGeneratedNeighbours) {
+         chunkHolder.recalculateNeighbourPriorities();
+         return null;
+      } else {
+         List<NewChunkHolder> chunkHolderNeighbours = new ArrayList<>((2 * neighbourReadRadius + 1) * (2 * neighbourReadRadius + 1));
+         StaticCache2D<GenerationChunkHolder> neighbours = StaticCache2D.create(chunkX, chunkZ, neighbourReadRadius, (nx, nz) -> {
+            NewChunkHolder holder = nx == chunkX && nz == chunkZ ? chunkHolder : this.chunkHolderManager.getChunkHolder(nx, nz);
+            chunkHolderNeighbours.add(holder);
+            return holder.vanillaChunkHolder;
+         });
+         ChunkProgressionTask task = this.createTask(
+            chunkX, chunkZ, chunk, chunkHolder, neighbours, toStatus, chunkHolder.getEffectivePriority(Priority.NORMAL)
+         );
+         allTasks.add(task);
+         chunkHolder.setGenerationTask(task, toStatus, chunkHolderNeighbours);
+         return task;
+      }
+   }
+
+   private boolean checkNeighbour(
+      int chunkX, int chunkZ, ChunkStatus requiredStatus, NewChunkHolder center, List<ChunkProgressionTask> tasks, Priority minPriority
+   ) {
+      NewChunkHolder chunkHolder = this.chunkHolderManager.getChunkHolder(chunkX, chunkZ);
+      if (chunkHolder == null) {
+         throw new IllegalStateException("Missing chunkholder when required");
+      }
+
+      ChunkStatus holderStatus = chunkHolder.getCurrentGenStatus();
+      if (holderStatus != null && holderStatus.isOrAfter(requiredStatus)) {
+         return false;
+      }
+
+      if (chunkHolder.hasFailedGeneration()) {
+         return true;
+      }
+
+      center.addGenerationBlockingNeighbour(chunkHolder);
+      chunkHolder.addWaitingNeighbour(center, requiredStatus);
+      if (chunkHolder.upgradeGenTarget(requiredStatus)) {
+         return true;
+      }
+
+      this.schedule(chunkX, chunkZ, requiredStatus, chunkHolder, tasks, minPriority);
+      return true;
+   }
+
+   @Deprecated
+   public PrioritisedExecutor.PrioritisedTask scheduleChunkTask(Runnable run) {
+      return this.scheduleChunkTask(run, Priority.NORMAL);
+   }
+
+   @Deprecated
+   public PrioritisedExecutor.PrioritisedTask scheduleChunkTask(Runnable run, Priority priority) {
+      return this.mainThreadExecutor.queueTask(run, priority);
+   }
+
+   public PrioritisedExecutor.PrioritisedTask createChunkTask(int chunkX, int chunkZ, Runnable run) {
+      return this.createChunkTask(chunkX, chunkZ, run, Priority.NORMAL);
+   }
+
+   public PrioritisedExecutor.PrioritisedTask createChunkTask(int chunkX, int chunkZ, Runnable run, Priority priority) {
+      return this.mainThreadExecutor.createTask(run, priority);
+   }
+
+   public PrioritisedExecutor.PrioritisedTask scheduleChunkTask(int chunkX, int chunkZ, Runnable run) {
+      return this.scheduleChunkTask(chunkX, chunkZ, run, Priority.NORMAL);
+   }
+
+   public PrioritisedExecutor.PrioritisedTask scheduleChunkTask(int chunkX, int chunkZ, Runnable run, Priority priority) {
+      return this.mainThreadExecutor.queueTask(run, priority);
+   }
+
+   public boolean halt(boolean sync, long maxWaitNS) {
+      this.parallelGenExecutor.halt();
+      this.loadExecutor.halt();
+      if (!sync) {
+         return true;
+      }
+
+      long time = System.nanoTime();
+
+      for (long failures = 9L;
+         this.parallelGenExecutor.isActive() || this.loadExecutor.isActive();
+         failures = ConcurrentUtil.linearLongBackoff(failures, 500000L, 50000000L)
+      ) {
+         if (System.nanoTime() - time >= maxWaitNS) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   public boolean haltIO(boolean sync, long maxWaitNS) {
+      this.ioExecutor.halt();
+      this.saveExecutor.halt();
+      this.compressionExecutor.halt();
+      if (!sync) {
+         return true;
+      }
+
+      long time = System.nanoTime();
+
+      for (long failures = 9L;
+         this.ioExecutor.isActive() || this.saveExecutor.isActive() || this.compressionExecutor.isActive();
+         failures = ConcurrentUtil.linearLongBackoff(failures, 500000L, 50000000L)
+      ) {
+         if (System.nanoTime() - time >= maxWaitNS) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   public static void pushChunkWait(ServerLevel world, int chunkX, int chunkZ) {
+      synchronized (WAITING_CHUNKS) {
+         WAITING_CHUNKS.push(new ChunkTaskScheduler.ChunkInfo(chunkX, chunkZ, world));
+      }
+   }
+
+   public static void popChunkWait() {
+      synchronized (WAITING_CHUNKS) {
+         WAITING_CHUNKS.pop();
+      }
+   }
+
+   public static ChunkTaskScheduler.ChunkInfo[] getChunkInfos() {
+      synchronized (WAITING_CHUNKS) {
+         return WAITING_CHUNKS.toArray(new ChunkTaskScheduler.ChunkInfo[0]);
+      }
+   }
+
+   private static JsonObject debugPlayer(ServerPlayer player) {
+      Level world = player.level();
+      JsonObject ret = new JsonObject();
+      ret.addProperty("name", player.getScoreboardName());
+      ret.addProperty("uuid", player.getUUID().toString());
+      ret.addProperty("real", player.moonrise$isRealPlayer());
+      ret.addProperty("world-name", WorldUtil.getWorldName(world));
+      Vec3 pos = player.position();
+      ret.addProperty("x", pos.x);
+      ret.addProperty("y", pos.y);
+      ret.addProperty("z", pos.z);
+      Entity.RemovalReason removalReason = player.getRemovalReason();
+      ret.addProperty("removal-reason", removalReason == null ? "null" : removalReason.name());
+      ret.add("view-distances", player.moonrise$getViewDistanceHolder().toJson());
+      return ret;
+   }
+
+   public JsonObject getDebugJson() {
+      JsonObject ret = new JsonObject();
+      ret.addProperty("lock_shift", this.getChunkSystemLockShift());
+      ret.addProperty("ticket_shift", 6);
+      ret.addProperty("region_shift", this.world.moonrise$getRegionChunkShift());
+      ret.addProperty("name", WorldUtil.getWorldName(this.world));
+      ret.addProperty("view-distance", this.world.moonrise$getPlayerChunkLoader().getAPIViewDistance());
+      ret.addProperty("tick-distance", this.world.moonrise$getPlayerChunkLoader().getAPITickDistance());
+      ret.addProperty("send-distance", this.world.moonrise$getPlayerChunkLoader().getAPISendViewDistance());
+      JsonArray players = new JsonArray();
+      ret.add("players", players);
+
+      for (ServerPlayer player : this.world.players()) {
+         players.add(debugPlayer(player));
+      }
+
+      ret.add("chunk-holder-manager", this.chunkHolderManager.getDebugJson());
+      return ret;
+   }
+
+   public static JsonObject debugAllWorlds(MinecraftServer server) {
+      JsonObject ret = new JsonObject();
+      ret.addProperty("data-version", 2);
+      JsonArray allPlayers = new JsonArray();
+      ret.add("all-players", allPlayers);
+
+      for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+         allPlayers.add(debugPlayer(player));
+      }
+
+      JsonArray chunkWaitInfos = new JsonArray();
+      ret.add("chunk-wait-infos", chunkWaitInfos);
+
+      for (ChunkTaskScheduler.ChunkInfo info : getChunkInfos()) {
+         chunkWaitInfos.add(info.toJson());
+      }
+
+      JsonArray worlds = new JsonArray();
+      ret.add("worlds", worlds);
+
+      for (ServerLevel world : server.getAllLevels()) {
+         worlds.add(world.moonrise$getChunkTaskScheduler().getDebugJson());
+      }
+
+      return ret;
+   }
+
+   public static File getChunkDebugFile() {
+      return new File(new File(new File("."), "debug"), "chunks-" + DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss").format(LocalDateTime.now()) + ".txt");
+   }
+
+   public static void dumpAllChunkLoadInfo(MinecraftServer server, boolean writeDebugInfo) {
+      ChunkTaskScheduler.ChunkInfo[] chunkInfos = getChunkInfos();
+      if (chunkInfos.length > 0) {
+         LOGGER.error("Chunk wait task info below: ");
+
+         for (ChunkTaskScheduler.ChunkInfo chunkInfo : chunkInfos) {
+            NewChunkHolder holder = chunkInfo.world.moonrise$getChunkTaskScheduler().chunkHolderManager.getChunkHolder(chunkInfo.chunkX, chunkInfo.chunkZ);
+            LOGGER.error("Chunk wait: " + chunkInfo);
+            LOGGER.error("Chunk holder: " + holder);
+         }
+
+         if (writeDebugInfo) {
+            File file = getChunkDebugFile();
+            LOGGER.error("Writing chunk information dump to " + file);
+
+            try {
+               JsonUtil.writeJson(debugAllWorlds(server), file);
+               LOGGER.error("Successfully written chunk information!");
+            } catch (Throwable thr) {
+               LOGGER.error("Failed to dump chunk information to file " + file.toString(), thr);
+            }
+         }
+      }
+   }
+
+   static {
+      ChunkStatus.EMPTY.moonrise$setWriteRadius(0);
+      ChunkStatus.STRUCTURE_STARTS.moonrise$setWriteRadius(0);
+      ChunkStatus.STRUCTURE_REFERENCES.moonrise$setWriteRadius(0);
+      ChunkStatus.BIOMES.moonrise$setWriteRadius(0);
+      ChunkStatus.NOISE.moonrise$setWriteRadius(0);
+      ChunkStatus.SURFACE.moonrise$setWriteRadius(0);
+      ChunkStatus.CARVERS.moonrise$setWriteRadius(0);
+      ChunkStatus.FEATURES.moonrise$setWriteRadius(1);
+      ChunkStatus.INITIALIZE_LIGHT.moonrise$setWriteRadius(0);
+      ChunkStatus.LIGHT.moonrise$setWriteRadius(2);
+      ChunkStatus.SPAWN.moonrise$setWriteRadius(0);
+      ChunkStatus.FULL.moonrise$setWriteRadius(0);
+      ChunkStatus.EMPTY.moonrise$setEmptyLoadStatus(true);
+      ChunkStatus.STRUCTURE_REFERENCES.moonrise$setEmptyLoadStatus(true);
+      ChunkStatus.BIOMES.moonrise$setEmptyLoadStatus(true);
+      ChunkStatus.NOISE.moonrise$setEmptyLoadStatus(true);
+      ChunkStatus.SURFACE.moonrise$setEmptyLoadStatus(true);
+      ChunkStatus.CARVERS.moonrise$setEmptyLoadStatus(true);
+      ChunkStatus.FEATURES.moonrise$setEmptyLoadStatus(true);
+      ChunkStatus.SPAWN.moonrise$setEmptyLoadStatus(true);
+
+      for (ChunkStatus status : Arrays.asList(
+         ChunkStatus.EMPTY,
+         ChunkStatus.STRUCTURE_STARTS,
+         ChunkStatus.STRUCTURE_REFERENCES,
+         ChunkStatus.BIOMES,
+         ChunkStatus.NOISE,
+         ChunkStatus.SURFACE,
+         ChunkStatus.CARVERS,
+         ChunkStatus.INITIALIZE_LIGHT
+      )) {
+         status.moonrise$setParallelCapable(true);
+      }
+
+      ACCESS_RADIUS_TABLE_LOAD = new int[ChunkStatus.getStatusList().size()];
+      ACCESS_RADIUS_TABLE_GEN = new int[ChunkStatus.getStatusList().size()];
+      ACCESS_RADIUS_TABLE = new int[ChunkStatus.getStatusList().size()];
+      Arrays.fill(ACCESS_RADIUS_TABLE_LOAD, -1);
+      Arrays.fill(ACCESS_RADIUS_TABLE_GEN, -1);
+      Arrays.fill(ACCESS_RADIUS_TABLE, -1);
+      List<ChunkStatus> statuses = ChunkStatus.getStatusList();
+      int i = 0;
+
+      for (int len = statuses.size(); i < len; i++) {
+         ChunkStatus status = statuses.get(i);
+         ACCESS_RADIUS_TABLE_LOAD[i] = getAccessRadius0(status, ChunkPyramid.LOADING_PYRAMID);
+         ACCESS_RADIUS_TABLE_GEN[i] = getAccessRadius0(status, ChunkPyramid.GENERATION_PYRAMID);
+         ACCESS_RADIUS_TABLE[i] = Math.max(ACCESS_RADIUS_TABLE_LOAD[i], ACCESS_RADIUS_TABLE_GEN[i]);
+      }
+
+      MAX_ACCESS_RADIUS = ACCESS_RADIUS_TABLE[ACCESS_RADIUS_TABLE.length - 1];
+      WAITING_CHUNKS = new ArrayDeque<>();
+   }
+
+   public static final class ChunkInfo {
+      public final int chunkX;
+      public final int chunkZ;
+      public final ServerLevel world;
+
+      public ChunkInfo(int chunkX, int chunkZ, ServerLevel world) {
+         this.chunkX = chunkX;
+         this.chunkZ = chunkZ;
+         this.world = world;
+      }
+
+      public JsonObject toJson() {
+         JsonObject ret = new JsonObject();
+         ret.addProperty("chunk-x", this.chunkX);
+         ret.addProperty("chunk-z", this.chunkZ);
+         ret.addProperty("world-name", WorldUtil.getWorldName(this.world));
+         return ret;
+      }
+
+      @Override
+      public String toString() {
+         return "[( " + this.chunkX + "," + this.chunkZ + ") in '" + WorldUtil.getWorldName(this.world) + "']";
+      }
+   }
+}

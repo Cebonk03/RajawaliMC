@@ -1,0 +1,36 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.network.protocol.game;
+
+import java.util.Set;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketType;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.GamePacketTypes;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
+
+public record ClientboundTeleportEntityPacket(int id, PositionMoveRotation change, Set<Relative> relatives, boolean onGround) implements Packet<ClientGamePacketListener>
+{
+    public static final StreamCodec<FriendlyByteBuf, ClientboundTeleportEntityPacket> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, ClientboundTeleportEntityPacket::id, PositionMoveRotation.STREAM_CODEC, ClientboundTeleportEntityPacket::change, Relative.SET_STREAM_CODEC, ClientboundTeleportEntityPacket::relatives, ByteBufCodecs.BOOL, ClientboundTeleportEntityPacket::onGround, ClientboundTeleportEntityPacket::new);
+    private static transient /* synthetic */ String uDyaFYAKjg = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public static ClientboundTeleportEntityPacket teleport(int id, PositionMoveRotation change, Set<Relative> relatives, boolean onGround) {
+        return new ClientboundTeleportEntityPacket(id, change, relatives, onGround);
+    }
+
+    @Override
+    public PacketType<ClientboundTeleportEntityPacket> type() {
+        return GamePacketTypes.CLIENTBOUND_TELEPORT_ENTITY;
+    }
+
+    @Override
+    public void handle(ClientGamePacketListener handler) {
+        handler.handleTeleportEntity(this);
+    }
+}
+

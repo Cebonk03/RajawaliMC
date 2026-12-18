@@ -1,0 +1,40 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.kyori.adventure.text.minimessage.tag.standard;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.ScoreComponent;
+import net.kyori.adventure.text.minimessage.Context;
+import net.kyori.adventure.text.minimessage.ParsingException;
+import net.kyori.adventure.text.minimessage.internal.serializer.Emitable;
+import net.kyori.adventure.text.minimessage.internal.serializer.SerializableResolver;
+import net.kyori.adventure.text.minimessage.tag.Tag;
+import net.kyori.adventure.text.minimessage.tag.resolver.ArgumentQueue;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.jetbrains.annotations.Nullable;
+
+final class ScoreTag {
+    public static final String SCORE = "score";
+    static final TagResolver RESOLVER = SerializableResolver.claimingComponent("score", ScoreTag::create, ScoreTag::emit);
+    private static transient /* synthetic */ String epeDsAXZmu = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    private ScoreTag() {
+    }
+
+    static Tag create(ArgumentQueue args, Context ctx) throws ParsingException {
+        String name = args.popOr("A scoreboard member name is required").value();
+        String objective = args.popOr("An objective name is required").value();
+        return Tag.inserting(Component.score(name, objective));
+    }
+
+    @Nullable
+    static Emitable emit(Component component) {
+        if (!(component instanceof ScoreComponent)) {
+            return null;
+        }
+        ScoreComponent score = (ScoreComponent)component;
+        return emit -> emit.tag(SCORE).argument(score.name()).argument(score.objective());
+    }
+}
+

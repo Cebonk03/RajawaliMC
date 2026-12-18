@@ -1,0 +1,20 @@
+// 
+// Decompiled by Procyon v0.6.0
+// 
+
+package org.bukkit.block.data.type;
+
+import org.bukkit.block.data.Waterlogged;
+
+public interface Scaffolding extends Waterlogged
+{
+    boolean isBottom();
+    
+    void setBottom(final boolean p0);
+    
+    int getDistance();
+    
+    void setDistance(final int p0);
+    
+    int getMaximumDistance();
+}

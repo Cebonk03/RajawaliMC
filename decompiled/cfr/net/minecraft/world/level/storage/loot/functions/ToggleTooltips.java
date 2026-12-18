@@ -1,0 +1,52 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.level.storage.loot.functions;
+
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunctionType;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunctions;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+
+public class ToggleTooltips
+extends LootItemConditionalFunction {
+    public static final MapCodec<ToggleTooltips> CODEC = RecordCodecBuilder.mapCodec(instance -> ToggleTooltips.commonFields(instance).and(((MapCodec)Codec.unboundedMap(DataComponentType.CODEC, Codec.BOOL).fieldOf("toggles")).forGetter(toggleTooltips -> toggleTooltips.values)).apply((Applicative<ToggleTooltips, ?>)instance, ToggleTooltips::new));
+    private final Map<DataComponentType<?>, Boolean> values;
+    private static transient /* synthetic */ String aBExiMrUFK = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    private ToggleTooltips(List<LootItemCondition> predicates, Map<DataComponentType<?>, Boolean> values) {
+        super(predicates);
+        this.values = values;
+    }
+
+    @Override
+    protected ItemStack run(ItemStack stack, LootContext context) {
+        stack.update(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT, tooltipDisplay -> {
+            Iterator<Map.Entry<DataComponentType<?>, Boolean>> iterator = this.values.entrySet().iterator();
+            while (iterator.hasNext()) {
+                boolean value;
+                Map.Entry<DataComponentType<?>, Boolean> entry;
+                tooltipDisplay = tooltipDisplay.withHidden(entry.getKey(), !(value = (entry = iterator.next()).getValue().booleanValue()));
+            }
+            return tooltipDisplay;
+        });
+        return stack;
+    }
+
+    public LootItemFunctionType<ToggleTooltips> getType() {
+        return LootItemFunctions.TOGGLE_TOOLTIPS;
+    }
+}
+

@@ -1,0 +1,23 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.entity.ai.village.poi;
+
+import java.util.Set;
+import java.util.function.Predicate;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.block.state.BlockState;
+
+public record PoiType(Set<BlockState> matchingStates, int maxTickets, int validRange) {
+    public static final Predicate<Holder<PoiType>> NONE = holder -> false;
+    private static transient /* synthetic */ String LUIqxorTeq = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public PoiType {
+        matchingStates = Set.copyOf(matchingStates);
+    }
+
+    public boolean is(BlockState state) {
+        return this.matchingStates.contains(state);
+    }
+}
+

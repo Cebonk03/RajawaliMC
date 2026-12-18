@@ -1,0 +1,39 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.util.datafix.fixes;
+
+import com.mojang.datafixers.DSL;
+import com.mojang.datafixers.DataFix;
+import com.mojang.datafixers.TypeRewriteRule;
+import com.mojang.datafixers.schemas.Schema;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.OptionalDynamic;
+import net.minecraft.util.datafix.ExtraDataFixUtils;
+import net.minecraft.util.datafix.fixes.References;
+
+public class LegacyDragonFightFix
+extends DataFix {
+    private static transient /* synthetic */ String OkrHKoZzRR = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public LegacyDragonFightFix(Schema outputSchema) {
+        super(outputSchema, false);
+    }
+
+    private static <T> Dynamic<T> fixDragonFight(Dynamic<T> data) {
+        return data.update("ExitPortalLocation", ExtraDataFixUtils::fixBlockPos);
+    }
+
+    @Override
+    protected TypeRewriteRule makeRule() {
+        return this.fixTypeEverywhereTyped("LegacyDragonFightFix", this.getInputSchema().getType(References.LEVEL), typed -> typed.update(DSL.remainderFinder(), dynamic -> {
+            OptionalDynamic optionalDynamic = dynamic.get("DragonFight");
+            if (optionalDynamic.result().isPresent()) {
+                return dynamic;
+            }
+            Dynamic dynamic1 = dynamic.get("DimensionData").get("1").get("DragonFight").orElseEmptyMap();
+            return dynamic.set("DragonFight", LegacyDragonFightFix.fixDragonFight(dynamic1));
+        }));
+    }
+}
+

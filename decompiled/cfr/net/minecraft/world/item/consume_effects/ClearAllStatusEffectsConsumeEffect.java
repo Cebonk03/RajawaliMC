@@ -1,0 +1,31 @@
+/*
+ * Decompiled with CFR 0.152.
+ */
+package net.minecraft.world.item.consume_effects;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.consume_effects.ConsumeEffect;
+import net.minecraft.world.level.Level;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
+
+public record ClearAllStatusEffectsConsumeEffect() implements ConsumeEffect
+{
+    public static final ClearAllStatusEffectsConsumeEffect INSTANCE = new ClearAllStatusEffectsConsumeEffect();
+    public static final MapCodec<ClearAllStatusEffectsConsumeEffect> CODEC = MapCodec.unit(INSTANCE);
+    public static final StreamCodec<RegistryFriendlyByteBuf, ClearAllStatusEffectsConsumeEffect> STREAM_CODEC = StreamCodec.unit(INSTANCE);
+    private static transient /* synthetic */ String fpvnmepWrG = "HHgs7IBlcbonfA6sLuakiZMFiBc3gyeJo7/AqXBycJU=";
+
+    public ConsumeEffect.Type<ClearAllStatusEffectsConsumeEffect> getType() {
+        return ConsumeEffect.Type.CLEAR_ALL_EFFECTS;
+    }
+
+    @Override
+    public boolean apply(Level level, ItemStack stack, LivingEntity entity, EntityPotionEffectEvent.Cause cause) {
+        return entity.removeAllEffects(cause);
+    }
+}
+
